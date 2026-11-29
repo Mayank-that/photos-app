@@ -1,0 +1,97 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Unforgettable Experiences · Sign in</title>
+<style>
+  :root { --bg:#0B0B0F; --card:#15151C; --line:#262631; --text:#F4F1EA; --muted:#9A97A3; --accent:#F2B84B; }
+  * { box-sizing:border-box; }
+  body { margin:0; min-height:100vh; display:flex; align-items:center; justify-content:center; background:radial-gradient(120% 80% at 50% 0%, #1F1A12 0%, var(--bg) 60%); color:var(--text); font:16px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif; padding:24px; }
+  .card { width:100%; max-width:380px; background:var(--card); border:1px solid var(--line); border-radius:24px; padding:32px 24px; text-align:center; }
+  .logo { width:64px; height:64px; margin:0 auto 16px; }
+  h1 { font-size:22px; margin:0 0 6px; letter-spacing:-.01em; }
+  p { color:var(--muted); margin:0 0 24px; font-size:14px; }
+  button, a.btn { display:flex; align-items:center; justify-content:center; gap:10px; width:100%; height:52px; border-radius:14px; border:0; font:600 16px system-ui,sans-serif; cursor:pointer; text-decoration:none; }
+  .google { background:#fff; color:#1f1f1f; }
+  .open { background:var(--accent); color:#1A1306; margin-top:12px; }
+  .msg { margin-top:16px; font-size:14px; color:var(--muted); min-height:20px; }
+  .err { color:#FF8A80; }
+  .hidden { display:none !important; }
+</style>
+</head>
+<body>
+<div class="card">
+  <svg class="logo" viewBox="0 0 64 64" aria-hidden="true"><rect width="64" height="64" rx="16" fill="#1C1A22"/><rect x="14" y="18" width="36" height="30" rx="6" fill="none" stroke="#F2B84B" stroke-width="3"/><path d="M18 42l9-10 7 7 5-5 8 8" fill="none" stroke="#F4F1EA" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/><circle cx="41" cy="26" r="3.5" fill="#F2B84B"/></svg>
+  <h1 id="title">Unforgettable Experiences</h1>
+  <p id="sub">Sign in with Google to continue.</p>
+  <button class="google" id="go"><svg width="20" height="20" viewBox="0 0 48 48"><path fill="#FFC107" d="M43.6 20.5H42V20H24v8h11.3C33.7 32.7 29.2 36 24 36c-6.6 0-12-5.4-12-12s5.4-12 12-12c3.1 0 5.9 1.2 8 3.1l5.7-5.7C34.1 6.1 29.3 4 24 4 12.9 4 4 12.9 4 24s8.9 20 20 20 20-8.9 20-20c0-1.3-.1-2.4-.4-3.5z"/><path fill="#FF3D00" d="M6.3 14.7l6.6 4.8C14.7 15.1 19 12 24 12c3.1 0 5.9 1.2 8 3.1l5.7-5.7C34.1 6.1 29.3 4 24 4 16.3 4 9.7 8.3 6.3 14.7z"/><path fill="#4CAF50" d="M24 44c5.2 0 9.9-2 13.4-5.2l-6.2-5.2C29.2 35.1 26.7 36 24 36c-5.2 0-9.6-3.3-11.3-7.9l-6.5 5C9.5 39.6 16.2 44 24 44z"/><path fill="#1976D2" d="M43.6 20.5H42V20H24v8h11.3c-.8 2.2-2.2 4.2-4.1 5.6l6.2 5.2C36.9 39.2 44 34 44 24c0-1.3-.1-2.4-.4-3.5z"/></svg>Continue with Google</button>
+  <a class="btn open hidden" id="open" href="#">Open the app</a>
+  <div class="msg" id="msg"></div>
+</div>
+
+<script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
+<script src="https://accounts.google.com/gsi/client" async></script>
+<script>
+const CLIENT_ID = '1022547191697-c0qakqgr36thom057lpu676ppt4fek82.apps.googleusercontent.com';
+const SCOPE = 'https://www.googleapis.com/auth/photospicker.mediaitems.readonly';
+firebase.initializeApp({
+  apiKey: "AIzaSyC_vRPfTcfFkvHABnO_TlS3JmSiSz__OMc",
+  authDomain: "photos-app-bfbbb.firebaseapp.com",
+  projectId: "photos-app-bfbbb",
+  appId: "1:1022547191697:web:31e99652ca00a8447c5c30"
+});
+const mode = new URLSearchParams(location.search).get('mode') === 'photos' ? 'photos' : 'signin';
+const $ = id => document.getElementById(id);
+if (mode === 'photos') {
+  $('title').textContent = 'Connect Google Photos';
+  $('sub').textContent = 'Allow access so you can pick photos and albums to save.';
+}
+
+function done(payload) {
+  const url = 'intent://auth?payload=' + encodeURIComponent(JSON.stringify(payload)) +
+    '#Intent;scheme=unforgettable;package=com.mayank.experiences;end';
+  $('go').classList.add('hidden');
+  const open = $('open');
+  open.href = url;
+  open.classList.remove('hidden');
+  $('msg').textContent = 'Done! Tap "Open the app" if it doesn’t open by itself.';
+  try { location.href = url; } catch (e) {}
+}
+
+function fail(e) {
+  const m = $('msg');
+  m.classList.add('err');
+  m.textContent = (e && (e.message || e.error_description || e.type || e.error)) || 'Something went wrong. Try again.';
+}
+
+$('go').onclick = async () => {
+  $('msg').classList.remove('err');
+  $('msg').textContent = 'Opening Google…';
+  if (mode === 'photos') {
+    if (!window.google || !google.accounts) { fail({message:'Google is still loading. Tap again in a second.'}); return; }
+    const client = google.accounts.oauth2.initTokenClient({
+      client_id: CLIENT_ID, scope: SCOPE, prompt: 'select_account',
+      callback: r => {
+        if (r.error) return fail(r);
+        done({ mode:'photos', accessToken: r.access_token, exp: Date.now() + (Number(r.expires_in || 3600) - 120) * 1000 });
+      },
+      error_callback: fail
+    });
+    client.requestAccessToken();
+    return;
+  }
+  try {
+    const p = new firebase.auth.GoogleAuthProvider();
+    p.addScope(SCOPE);
+    p.setCustomParameters({ prompt: 'select_account' });
+    const r = await firebase.auth().signInWithPopup(p);
+    const c = r.credential;
+    await firebase.auth().signOut();
+    done({ mode:'signin', idToken: c.idToken, accessToken: c.accessToken, exp: Date.now() + 55 * 60 * 1000 });
+  } catch (e) { fail(e); }
+};
+</script>
+</body>
+</html>

@@ -1,0 +1,596 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<title>Unforgettable Experiences</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,600&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{
+  --bg:#0B0B0F; --surface:#15151C; --surface2:#1D1D26; --line:#2A2A35;
+  --text:#F4F1EA; --muted:#9A97A3; --accent:#F2B84B; --accentInk:#1A1306; --danger:#FF7A6E;
+  --r:18px; --safeT:env(safe-area-inset-top,0px); --safeB:env(safe-area-inset-bottom,0px);
+}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%;background:var(--bg);color:var(--text);font:15px/1.45 Inter,system-ui,-apple-system,Roboto,sans-serif;overscroll-behavior:none}
+button{font:inherit;color:inherit;border:0;background:none;cursor:pointer}
+input{font:inherit}
+.hidden{display:none!important}
+.serif{font-family:Fraunces,Georgia,serif;letter-spacing:-.01em}
+.screen{position:fixed;inset:0;overflow-y:auto;padding:calc(var(--safeT) + 12px) 16px calc(var(--safeB) + 110px)}
+
+/* auth */
+#auth{display:flex;flex-direction:column;justify-content:center;padding:32px 24px;background:radial-gradient(120% 70% at 50% -10%,#2A2113 0%,var(--bg) 62%)}
+.brand{display:flex;flex-direction:column;align-items:center;text-align:center;margin-bottom:28px}
+.brand svg{width:72px;height:72px;margin-bottom:18px}
+.brand h1{font-size:30px;line-height:1.1;margin:0 0 8px;font-weight:600}
+.brand p{margin:0;color:var(--muted)}
+.tabs{display:flex;background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:4px;margin-bottom:16px}
+.tabs button{flex:1;height:40px;border-radius:10px;color:var(--muted);font-weight:500}
+.tabs button.on{background:var(--surface2);color:var(--text)}
+.field{display:block;margin-bottom:12px}
+.field span{display:block;font-size:13px;color:var(--muted);margin:0 0 6px 2px}
+.field input{width:100%;height:50px;border-radius:14px;border:1px solid var(--line);background:var(--surface);color:var(--text);padding:0 16px;outline:none}
+.field input:focus{border-color:var(--accent)}
+.btn{display:flex;align-items:center;justify-content:center;gap:10px;width:100%;height:52px;border-radius:14px;font-weight:600}
+.btn.primary{background:var(--accent);color:var(--accentInk)}
+.btn.ghost{background:var(--surface);border:1px solid var(--line)}
+.btn.white{background:#fff;color:#1f1f1f}
+.btn:disabled{opacity:.55}
+.or{display:flex;align-items:center;gap:12px;color:var(--muted);font-size:13px;margin:18px 0}
+.or:before,.or:after{content:"";flex:1;height:1px;background:var(--line)}
+.link{color:var(--accent);font-size:14px;margin-top:14px;align-self:center}
+.err{color:var(--danger);font-size:14px;min-height:20px;margin:4px 2px 10px}
+
+/* header */
+.top{display:flex;align-items:center;gap:12px;margin:4px 0 20px}
+.top h2{flex:1;margin:0;font-size:26px;font-weight:600;line-height:1.15;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.top small{display:block;font:500 13px Inter,sans-serif;color:var(--muted);letter-spacing:0}
+.icon{width:42px;height:42px;border-radius:12px;display:grid;place-items:center;background:var(--surface);border:1px solid var(--line);flex:none}
+.icon svg{width:20px;height:20px}
+.avatar{width:42px;height:42px;border-radius:50%;background:var(--surface2);border:1px solid var(--line);display:grid;place-items:center;font-weight:600;color:var(--accent);flex:none}
+
+/* albums */
+.albums{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+.album{text-align:left}
+.cover{aspect-ratio:1;border-radius:var(--r);background:var(--surface) center/cover no-repeat;border:1px solid var(--line);position:relative;overflow:hidden}
+.cover.empty{display:grid;place-items:center;color:#55525E}
+.cover.empty svg{width:36px;height:36px}
+.album b{display:block;margin:8px 2px 0;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.album span{display:block;margin:0 2px;color:var(--muted);font-size:13px}
+.empty-state{text-align:center;color:var(--muted);padding:56px 24px}
+.empty-state svg{width:64px;height:64px;margin-bottom:12px;color:#4A4753}
+.empty-state h3{color:var(--text);margin:0 0 6px;font-size:20px}
+.fab{position:fixed;right:18px;bottom:calc(var(--safeB) + 22px);height:56px;padding:0 22px;border-radius:18px;background:var(--accent);color:var(--accentInk);font-weight:600;display:flex;align-items:center;gap:8px;box-shadow:0 10px 30px rgba(242,184,75,.25)}
+.fab svg{width:20px;height:20px}
+
+/* album screen */
+.add-gp{display:flex;align-items:center;gap:12px;width:100%;padding:14px 16px;border-radius:var(--r);background:var(--surface);border:1px solid var(--line);margin-bottom:16px;text-align:left}
+.add-gp .gp{width:40px;height:40px;border-radius:12px;background:#fff;display:grid;place-items:center;flex:none}
+.add-gp b{display:block}
+.add-gp span{color:var(--muted);font-size:13px}
+.grid{display:grid;grid-template-columns:repeat(3,1fr);gap:3px;margin:0 -12px}
+.tile{aspect-ratio:1;background:var(--surface) center/cover no-repeat;position:relative}
+.tile .play{position:absolute;right:6px;bottom:6px;width:22px;height:22px;border-radius:50%;background:rgba(0,0,0,.55);display:grid;place-items:center}
+.tile .play svg{width:10px;height:10px}
+
+/* sheet + modal */
+.scrim{position:fixed;inset:0;background:rgba(0,0,0,.6);z-index:40;display:flex;align-items:flex-end;justify-content:center}
+.sheet{width:100%;max-width:520px;background:var(--surface);border:1px solid var(--line);border-bottom:0;border-radius:24px 24px 0 0;padding:20px 18px calc(var(--safeB) + 18px);animation:up .22s ease}
+@keyframes up{from{transform:translateY(30px);opacity:0}}
+.sheet h3{margin:0 0 6px;font-size:20px}
+.sheet p{margin:0 0 16px;color:var(--muted)}
+.sheet .row{display:flex;gap:10px;margin-top:6px}
+.menu-item{display:flex;align-items:center;gap:12px;width:100%;padding:14px 6px;border-bottom:1px solid var(--line);text-align:left}
+.menu-item:last-child{border-bottom:0}
+.menu-item.danger{color:var(--danger)}
+
+/* banners */
+.banner{position:fixed;left:12px;right:12px;bottom:calc(var(--safeB) + 90px);z-index:30;background:var(--surface2);border:1px solid var(--line);border-radius:16px;padding:12px 14px;display:flex;align-items:center;gap:12px;box-shadow:0 12px 40px rgba(0,0,0,.5)}
+.banner .txt{flex:1;font-size:14px}
+.banner .txt b{display:block;font-size:15px}
+.bar{height:4px;border-radius:4px;background:var(--line);margin-top:8px;overflow:hidden}
+.bar i{display:block;height:100%;width:0;background:var(--accent);transition:width .3s}
+.spin{width:22px;height:22px;border-radius:50%;border:3px solid var(--line);border-top-color:var(--accent);animation:sp 0.9s linear infinite;flex:none}
+@keyframes sp{to{transform:rotate(360deg)}}
+.toast{position:fixed;left:50%;bottom:calc(var(--safeB) + 24px);transform:translateX(-50%);background:#F4F1EA;color:#15151C;padding:10px 16px;border-radius:12px;font-weight:500;z-index:60;max-width:88vw;text-align:center}
+
+/* viewer */
+#viewer{position:fixed;inset:0;background:#000;z-index:50;display:flex;flex-direction:column}
+#viewer .vtop{position:absolute;top:0;left:0;right:0;padding:calc(var(--safeT) + 10px) 12px 30px;display:flex;align-items:center;gap:10px;background:linear-gradient(rgba(0,0,0,.6),transparent);z-index:2}
+#viewer .vtop .meta{flex:1;font-size:13px;color:#ddd}
+#viewer .vbtn{width:42px;height:42px;border-radius:50%;background:rgba(255,255,255,.1);display:grid;place-items:center}
+#viewer .vbtn svg{width:20px;height:20px}
+#stage{flex:1;display:flex;align-items:center;justify-content:center;overflow:hidden;touch-action:pan-y}
+#stage img,#stage video{max-width:100%;max-height:100%;object-fit:contain;transition:transform .2s}
+</style>
+</head>
+<body>
+
+<!-- AUTH -->
+<section id="auth" class="screen hidden">
+  <div class="brand">
+    <svg viewBox="0 0 64 64" aria-hidden="true"><rect width="64" height="64" rx="18" fill="#1C1A22"/><rect x="14" y="18" width="36" height="30" rx="6" fill="none" stroke="#F2B84B" stroke-width="3"/><path d="M18 42l9-10 7 7 5-5 8 8" fill="none" stroke="#F4F1EA" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/><circle cx="41" cy="26" r="3.5" fill="#F2B84B"/></svg>
+    <h1 class="serif">Unforgettable<br>Experiences</h1>
+    <p>Your memories, safe in the cloud.</p>
+  </div>
+  <div class="tabs"><button id="tabIn" class="on">Sign in</button><button id="tabUp">Create account</button></div>
+  <form id="authForm" autocomplete="on">
+    <label class="field hidden" id="nameField"><span>Your name</span><input id="name" autocomplete="name"></label>
+    <label class="field"><span>Email</span><input id="email" type="email" autocomplete="email" inputmode="email"></label>
+    <label class="field"><span>Password</span><input id="pass" type="password" autocomplete="current-password" minlength="6"></label>
+    <div class="err" id="authErr"></div>
+    <button class="btn primary" id="authBtn" type="submit">Sign in</button>
+  </form>
+  <div class="or">or</div>
+  <button class="btn white" id="googleBtn"><svg width="20" height="20" viewBox="0 0 48 48"><path fill="#FFC107" d="M43.6 20.5H42V20H24v8h11.3C33.7 32.7 29.2 36 24 36c-6.6 0-12-5.4-12-12s5.4-12 12-12c3.1 0 5.9 1.2 8 3.1l5.7-5.7C34.1 6.1 29.3 4 24 4 12.9 4 4 12.9 4 24s8.9 20 20 20 20-8.9 20-20c0-1.3-.1-2.4-.4-3.5z"/><path fill="#FF3D00" d="M6.3 14.7l6.6 4.8C14.7 15.1 19 12 24 12c3.1 0 5.9 1.2 8 3.1l5.7-5.7C34.1 6.1 29.3 4 24 4 16.3 4 9.7 8.3 6.3 14.7z"/><path fill="#4CAF50" d="M24 44c5.2 0 9.9-2 13.4-5.2l-6.2-5.2C29.2 35.1 26.7 36 24 36c-5.2 0-9.6-3.3-11.3-7.9l-6.5 5C9.5 39.6 16.2 44 24 44z"/><path fill="#1976D2" d="M43.6 20.5H42V20H24v8h11.3c-.8 2.2-2.2 4.2-4.1 5.6l6.2 5.2C36.9 39.2 44 34 44 24c0-1.3-.1-2.4-.4-3.5z"/></svg>Continue with Google</button>
+  <button class="link" id="forgot">Forgot password?</button>
+</section>
+
+<!-- HOME -->
+<section id="home" class="screen hidden">
+  <div class="top">
+    <h2 class="serif"><small id="hello">Hello</small>Your albums</h2>
+    <button class="avatar" id="avatar">?</button>
+  </div>
+  <div id="albums" class="albums"></div>
+  <div id="albumsEmpty" class="empty-state hidden">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="3" y="5" width="18" height="14" rx="3"/><path d="M7 15l3-3 3 3 2-2 3 3" stroke-linejoin="round"/><circle cx="15.5" cy="9" r="1.3"/></svg>
+    <h3 class="serif">No albums yet</h3>
+    Create an album, then bring in photos from Google Photos.
+  </div>
+  <button class="fab" id="newAlbum"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>New album</button>
+</section>
+
+<!-- ALBUM -->
+<section id="album" class="screen hidden">
+  <div class="top">
+    <button class="icon" id="backBtn" aria-label="Back"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 18l-6-6 6-6"/></svg></button>
+    <h2 class="serif" id="albumTitle"><small id="albumCount">0 items</small><span id="albumName"></span></h2>
+    <button class="icon" id="albumMenu" aria-label="Album options"><svg viewBox="0 0 24 24" fill="currentColor"><circle cx="12" cy="5" r="1.8"/><circle cx="12" cy="12" r="1.8"/><circle cx="12" cy="19" r="1.8"/></svg></button>
+  </div>
+  <button class="add-gp" id="addGP">
+    <span class="gp"><svg width="24" height="24" viewBox="0 0 24 24"><path fill="#FBBC04" d="M12 2a5 5 0 0 1 5 5v5H12z"/><path fill="#EA4335" d="M22 12a5 5 0 0 1-5 5h-5v-5z"/><path fill="#4285F4" d="M12 22a5 5 0 0 1-5-5v-5h5z"/><path fill="#34A853" d="M2 12a5 5 0 0 1 5-5h5v5z"/></svg></span>
+    <span style="flex:1"><b>Add from Google Photos</b><span>Pick photos or a whole album</span></span>
+    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#9A97A3" stroke-width="2.2" stroke-linecap="round"><path d="M9 6l6 6-6 6"/></svg>
+  </button>
+  <div id="grid" class="grid"></div>
+  <div id="gridEmpty" class="empty-state hidden">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="3" y="5" width="18" height="14" rx="3"/><path d="M7 15l3-3 3 3 2-2 3 3" stroke-linejoin="round"/></svg>
+    <h3 class="serif">This album is empty</h3>
+    Tap “Add from Google Photos” to bring in your memories.
+  </div>
+</section>
+
+<!-- VIEWER -->
+<div id="viewer" class="hidden">
+  <div class="vtop">
+    <button class="vbtn" id="vClose" aria-label="Close"><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+    <div class="meta" id="vMeta"></div>
+    <button class="vbtn" id="vDelete" aria-label="Remove"><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 12a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2l1-12M9 7V4h6v3"/></svg></button>
+  </div>
+  <div id="stage"></div>
+</div>
+
+<div id="layer"></div>
+
+<script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
+<script>
+/* ---------- config ---------- */
+const PAGES = 'https://mayank-that.github.io/photos-app/';
+const CLOUD = 'jpunxwox', PRESET = 'photos_app';
+const PICKER = 'https://photospicker.googleapis.com/v1';
+firebase.initializeApp({
+  apiKey: "AIzaSyC_vRPfTcfFkvHABnO_TlS3JmSiSz__OMc",
+  authDomain: "photos-app-bfbbb.firebaseapp.com",
+  projectId: "photos-app-bfbbb",
+  storageBucket: "photos-app-bfbbb.firebasestorage.app",
+  messagingSenderId: "1022547191697",
+  appId: "1:1022547191697:web:31e99652ca00a8447c5c30"
+});
+const auth = firebase.auth();
+const db = firebase.firestore();
+try { db.settings({ experimentalAutoDetectLongPolling: true, merge: true }); } catch (e) {}
+
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const isNative = typeof window.Native !== 'undefined';
+const ls = { get(k){ try { return JSON.parse(localStorage.getItem(k)); } catch(e){ return null; } }, set(k,v){ try { localStorage.setItem(k, JSON.stringify(v)); } catch(e){} }, del(k){ try { localStorage.removeItem(k); } catch(e){} } };
+
+/* ---------- native bridge ---------- */
+const waiting = {}; let seq = 0;
+window.__native = (id, status, body) => { const f = waiting[id]; if (f) { delete waiting[id]; f({ status, body }); } };
+function nhttp(method, url, headers, body) {
+  if (!isNative) return fetch(url, { method, headers, body: method === 'GET' ? undefined : body }).then(async r => ({ status: r.status, body: await r.text() })).catch(e => ({ status: 0, body: String(e) }));
+  return new Promise(res => { const id = 'h' + (++seq); waiting[id] = res; Native.http(id, method, url, JSON.stringify(headers || {}), body || ''); });
+}
+function ntransfer(src, srcHeaders, dest, fields, filename, mime) {
+  if (!isNative) return Promise.resolve({ status: 0, body: 'Open this inside the app to save photos.' });
+  return new Promise(res => { const id = 't' + (++seq); waiting[id] = res; Native.transfer(id, src, JSON.stringify(srcHeaders || {}), dest, JSON.stringify(fields || {}), filename || '', mime || ''); });
+}
+function openUrl(u) { if (isNative) Native.openUrl(u); else window.open(u, '_blank'); }
+
+/* ---------- ui helpers ---------- */
+let toastT;
+function toast(msg) {
+  let t = document.querySelector('.toast');
+  if (!t) { t = document.createElement('div'); t.className = 'toast'; document.body.appendChild(t); }
+  t.textContent = msg; t.classList.remove('hidden');
+  clearTimeout(toastT); toastT = setTimeout(() => t.classList.add('hidden'), 3200);
+}
+let sheetOpen = null;
+function sheet(html, onMount) {
+  closeSheet();
+  const s = document.createElement('div');
+  s.className = 'scrim';
+  s.innerHTML = '<div class="sheet">' + html + '</div>';
+  s.addEventListener('click', e => { if (e.target === s) closeSheet(); });
+  $('layer').appendChild(s);
+  sheetOpen = s;
+  if (onMount) onMount(s);
+  return s;
+}
+function closeSheet() { if (sheetOpen) { sheetOpen.remove(); sheetOpen = null; } }
+function ask({ title, text, ok = 'OK', danger = false, input = null }) {
+  return new Promise(res => {
+    sheet(`<h3 class="serif">${esc(title)}</h3>${text ? `<p>${esc(text)}</p>` : ''}
+      ${input !== null ? `<label class="field"><input id="askIn" value="${esc(input)}" maxlength="60"></label>` : ''}
+      <div class="row"><button class="btn ghost" id="askNo">Cancel</button><button class="btn primary" id="askOk" ${danger ? 'style="background:var(--danger);color:#2A0B08"' : ''}>${esc(ok)}</button></div>`, s => {
+      const inp = s.querySelector('#askIn');
+      if (inp) setTimeout(() => { inp.focus(); inp.select(); }, 50);
+      s.querySelector('#askNo').onclick = () => { closeSheet(); res(null); };
+      s.querySelector('#askOk').onclick = () => { const v = inp ? inp.value.trim() : true; if (inp && !v) return; closeSheet(); res(v); };
+    });
+  });
+}
+function show(id) { ['auth', 'home', 'album'].forEach(s => $(s).classList.toggle('hidden', s !== id)); }
+
+/* ---------- auth ---------- */
+let signUp = false;
+function setMode(up) {
+  signUp = up;
+  $('tabIn').classList.toggle('on', !up); $('tabUp').classList.toggle('on', up);
+  $('nameField').classList.toggle('hidden', !up);
+  $('authBtn').textContent = up ? 'Create account' : 'Sign in';
+  $('pass').autocomplete = up ? 'new-password' : 'current-password';
+  $('authErr').textContent = '';
+}
+$('tabIn').onclick = () => setMode(false);
+$('tabUp').onclick = () => setMode(true);
+function niceErr(e) {
+  const c = (e && e.code) || '';
+  const map = {
+    'auth/invalid-email': 'That email doesn’t look right.',
+    'auth/missing-password': 'Enter your password.',
+    'auth/weak-password': 'Use at least 6 characters for the password.',
+    'auth/email-already-in-use': 'An account with this email already exists. Sign in instead.',
+    'auth/invalid-credential': 'Email or password is wrong.',
+    'auth/wrong-password': 'Email or password is wrong.',
+    'auth/user-not-found': 'No account with this email. Create one first.',
+    'auth/too-many-requests': 'Too many tries. Wait a minute and try again.',
+    'auth/network-request-failed': 'No internet connection.'
+  };
+  return map[c] || (e && e.message) || 'Something went wrong.';
+}
+$('authForm').onsubmit = async e => {
+  e.preventDefault();
+  const email = $('email').value.trim(), pass = $('pass').value, name = $('name').value.trim();
+  $('authErr').textContent = ''; $('authBtn').disabled = true;
+  try {
+    if (signUp) {
+      if (!name) throw { message: 'Enter your name.' };
+      const r = await auth.createUserWithEmailAndPassword(email, pass);
+      await r.user.updateProfile({ displayName: name });
+      renderHello();
+    } else {
+      await auth.signInWithEmailAndPassword(email, pass);
+    }
+  } catch (err) { $('authErr').textContent = niceErr(err); }
+  $('authBtn').disabled = false;
+};
+$('forgot').onclick = async () => {
+  const email = $('email').value.trim();
+  if (!email) { $('authErr').textContent = 'Type your email above first.'; return; }
+  try { await auth.sendPasswordResetEmail(email); toast('Reset link sent to ' + email); }
+  catch (err) { $('authErr').textContent = niceErr(err); }
+};
+$('googleBtn').onclick = () => openUrl(PAGES + 'auth.html?mode=signin');
+
+window.__onAuth = async raw => {
+  let p; try { p = JSON.parse(raw); } catch (e) { return; }
+  if (p.accessToken) ls.set('ue_gtoken', { t: p.accessToken, exp: p.exp || Date.now() + 50 * 60000 });
+  if (p.mode === 'signin' && p.idToken) {
+    try { await auth.signInWithCredential(firebase.auth.GoogleAuthProvider.credential(p.idToken, p.accessToken)); }
+    catch (e) { $('authErr').textContent = niceErr(e); }
+  } else if (p.mode === 'photos') {
+    const after = ls.get('ue_after_auth');
+    ls.del('ue_after_auth');
+    if (after && user) startPick(after);
+  }
+};
+
+/* ---------- data ---------- */
+let user = null, albums = [], current = null, items = [], unsubAlbums = null, unsubItems = null;
+const userRef = () => db.collection('users').doc(user.uid);
+const albumsCol = () => userRef().collection('albums');
+const itemsCol = aid => albumsCol().doc(aid).collection('items');
+
+function renderHello() {
+  const n = (user && (user.displayName || user.email || '')).trim();
+  $('hello').textContent = 'Hello, ' + (n.split(/[\s@]/)[0] || 'there');
+  $('avatar').textContent = (n[0] || '?').toUpperCase();
+}
+
+auth.onAuthStateChanged(u => {
+  user = u;
+  if (unsubAlbums) { unsubAlbums(); unsubAlbums = null; }
+  if (unsubItems) { unsubItems(); unsubItems = null; }
+  if (!u) { show('auth'); return; }
+  renderHello();
+  show('home');
+  unsubAlbums = albumsCol().orderBy('createdAt', 'desc').onSnapshot(s => {
+    albums = s.docs.map(d => ({ id: d.id, ...d.data() }));
+    renderAlbums();
+    if (current) { const a = albums.find(x => x.id === current.id); if (a) { current = a; renderAlbumHead(); } }
+  }, e => toast('Could not load albums: ' + e.message));
+  resumeWork();
+});
+
+const imgUrl = (pid, t) => `https://res.cloudinary.com/${CLOUD}/image/upload/${t}/${pid}`;
+const vidThumb = (pid, t) => `https://res.cloudinary.com/${CLOUD}/video/upload/so_0,${t}/${pid}.jpg`;
+const thumbOf = (it, size = 400) => it.type === 'video' ? vidThumb(it.publicId, `c_fill,w_${size},h_${size},q_auto`) : imgUrl(it.publicId, `c_fill,w_${size},h_${size},q_auto,f_auto`);
+
+function renderAlbums() {
+  $('albumsEmpty').classList.toggle('hidden', albums.length > 0);
+  $('albums').innerHTML = albums.map(a => `
+    <button class="album" data-id="${a.id}">
+      <div class="cover ${a.cover ? '' : 'empty'}" ${a.cover ? `style="background-image:url('${a.cover}')"` : ''}>${a.cover ? '' : '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="3" y="5" width="18" height="14" rx="3"/><path d="M7 15l3-3 3 3 2-2 3 3" stroke-linejoin="round"/></svg>'}</div>
+      <b>${esc(a.name)}</b><span>${a.count || 0} ${a.count === 1 ? 'item' : 'items'}</span>
+    </button>`).join('');
+  $('albums').querySelectorAll('.album').forEach(b => b.onclick = () => openAlbum(b.dataset.id));
+}
+
+$('newAlbum').onclick = async () => {
+  const name = await ask({ title: 'New album', text: 'Give it a name, like “Goa Trip 2026”.', ok: 'Create', input: '' });
+  if (!name) return;
+  const ref = await albumsCol().add({ name, count: 0, cover: '', createdAt: Date.now(), updatedAt: Date.now() });
+  openAlbum(ref.id, name);
+};
+
+$('avatar').onclick = () => {
+  sheet(`<h3 class="serif">${esc(user.displayName || 'Account')}</h3><p>${esc(user.email || '')}</p>
+    <button class="menu-item danger" id="signOut">Sign out</button>`, s => {
+    s.querySelector('#signOut').onclick = async () => { closeSheet(); ls.del('ue_gtoken'); await auth.signOut(); };
+  });
+};
+
+/* ---------- album screen ---------- */
+function openAlbum(id, nameHint) {
+  current = albums.find(a => a.id === id) || { id, name: nameHint || '', count: 0 };
+  renderAlbumHead();
+  show('album');
+  $('album').scrollTop = 0;
+  items = []; renderGrid();
+  if (unsubItems) unsubItems();
+  unsubItems = itemsCol(id).orderBy('takenAt', 'desc').onSnapshot(s => {
+    items = s.docs.map(d => ({ id: d.id, ...d.data() }));
+    renderGrid();
+  }, e => toast('Could not load photos: ' + e.message));
+}
+function renderAlbumHead() {
+  $('albumName').textContent = current.name;
+  $('albumCount').textContent = `${current.count || 0} ${current.count === 1 ? 'item' : 'items'}`;
+}
+function renderGrid() {
+  $('gridEmpty').classList.toggle('hidden', items.length > 0);
+  $('grid').innerHTML = items.map((it, i) => `<button class="tile" data-i="${i}" style="background-image:url('${thumbOf(it)}')">${it.type === 'video' ? '<span class="play"><svg viewBox="0 0 10 10"><path d="M2 1l7 4-7 4z" fill="#fff"/></svg></span>' : ''}</button>`).join('');
+  $('grid').querySelectorAll('.tile').forEach(t => t.onclick = () => openViewer(+t.dataset.i));
+}
+function goHome() {
+  if (unsubItems) { unsubItems(); unsubItems = null; }
+  current = null; show('home');
+}
+$('backBtn').onclick = goHome;
+$('albumMenu').onclick = () => {
+  sheet(`<h3 class="serif">${esc(current.name)}</h3><p>Album options</p>
+    <button class="menu-item" id="mRename">Rename album</button>
+    <button class="menu-item danger" id="mDelete">Delete album</button>`, s => {
+    s.querySelector('#mRename').onclick = async () => {
+      const n = await ask({ title: 'Rename album', ok: 'Save', input: current.name });
+      if (n) await albumsCol().doc(current.id).update({ name: n, updatedAt: Date.now() });
+    };
+    s.querySelector('#mDelete').onclick = async () => {
+      const ok = await ask({ title: 'Delete this album?', text: 'The album and its photo list will be removed from the app. Your Google Photos stay untouched.', ok: 'Delete', danger: true });
+      if (!ok) return;
+      const id = current.id;
+      goHome();
+      const snap = await itemsCol(id).get();
+      for (let i = 0; i < snap.docs.length; i += 400) {
+        const b = db.batch(); snap.docs.slice(i, i + 400).forEach(d => b.delete(d.ref)); await b.commit();
+      }
+      await albumsCol().doc(id).delete();
+      toast('Album deleted');
+    };
+  });
+};
+$('addGP').onclick = () => startPick(current.id);
+
+/* ---------- viewer ---------- */
+let vIndex = -1;
+function openViewer(i) { vIndex = i; $('viewer').classList.remove('hidden'); renderViewer(); }
+function closeViewer() { vIndex = -1; $('viewer').classList.add('hidden'); $('stage').innerHTML = ''; }
+function renderViewer() {
+  const it = items[vIndex]; if (!it) return closeViewer();
+  const d = it.takenAt ? new Date(it.takenAt) : null;
+  $('vMeta').textContent = (d ? d.toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' }) : '') + `  ·  ${vIndex + 1} of ${items.length}`;
+  $('stage').innerHTML = it.type === 'video'
+    ? `<video src="${it.url}" controls autoplay playsinline poster="${vidThumb(it.publicId, 'w_1200,q_auto')}"></video>`
+    : `<img src="${imgUrl(it.publicId, 'w_2000,q_auto,f_auto')}" alt="">`;
+}
+$('vClose').onclick = closeViewer;
+$('vDelete').onclick = async () => {
+  const it = items[vIndex]; if (!it) return;
+  const ok = await ask({ title: 'Remove from album?', text: 'It will be removed from this album. Google Photos is not changed.', ok: 'Remove', danger: true });
+  if (!ok) return;
+  const aid = current.id;
+  await itemsCol(aid).doc(it.id).delete();
+  const rest = items.filter(x => x.id !== it.id);
+  await albumsCol().doc(aid).update({ count: firebase.firestore.FieldValue.increment(-1), cover: rest[0] ? thumbOf(rest[0], 600) : '', updatedAt: Date.now() });
+  if (!rest.length) closeViewer(); else { vIndex = Math.min(vIndex, rest.length - 1); setTimeout(renderViewer, 300); }
+};
+(() => {
+  let x0 = null, y0 = 0;
+  const st = $('stage');
+  st.addEventListener('touchstart', e => { x0 = e.touches[0].clientX; y0 = e.touches[0].clientY; }, { passive: true });
+  st.addEventListener('touchend', e => {
+    if (x0 === null) return;
+    const dx = e.changedTouches[0].clientX - x0, dy = e.changedTouches[0].clientY - y0; x0 = null;
+    if (Math.abs(dx) > 60 && Math.abs(dx) > Math.abs(dy)) {
+      const n = vIndex + (dx < 0 ? 1 : -1);
+      if (n >= 0 && n < items.length) { vIndex = n; renderViewer(); }
+    } else if (dy > 120 && Math.abs(dy) > Math.abs(dx)) closeViewer();
+  }, { passive: true });
+})();
+
+/* ---------- Google Photos picker ---------- */
+function gToken() { const t = ls.get('ue_gtoken'); return t && t.exp > Date.now() + 60000 ? t.t : null; }
+function needGoogle(albumId) {
+  ls.set('ue_after_auth', albumId);
+  sheet(`<h3 class="serif">Connect Google Photos</h3><p>We’ll open Google in your browser. Pick your account and allow access. If Google says the app isn’t verified, tap <b>Advanced</b> → <b>Go to Photos App</b> — it’s your own app.</p>
+    <div class="row"><button class="btn ghost" id="gpNo">Not now</button><button class="btn primary" id="gpGo">Continue</button></div>`, s => {
+    s.querySelector('#gpNo').onclick = () => { ls.del('ue_after_auth'); closeSheet(); };
+    s.querySelector('#gpGo').onclick = () => { closeSheet(); openUrl(PAGES + 'auth.html?mode=photos'); };
+  });
+}
+let banner = null;
+function setBanner(html) {
+  if (!html) { if (banner) { banner.remove(); banner = null; } return; }
+  if (!banner) { banner = document.createElement('div'); banner.className = 'banner'; document.body.appendChild(banner); }
+  banner.innerHTML = html;
+}
+async function startPick(albumId) {
+  if (importing) { toast('Please wait, still saving the last batch.'); return; }
+  const tok = gToken();
+  if (!tok) return needGoogle(albumId);
+  setBanner('<div class="spin"></div><div class="txt">Opening Google Photos…</div>');
+  const r = await nhttp('POST', PICKER + '/sessions', { Authorization: 'Bearer ' + tok, 'Content-Type': 'application/json' }, '{}');
+  if (r.status === 401 || r.status === 403) { setBanner(null); ls.del('ue_gtoken'); return needGoogle(albumId); }
+  if (r.status !== 200) { setBanner(null); toast('Google Photos error (' + r.status + '). Try again.'); return; }
+  const s = JSON.parse(r.body);
+  ls.set('ue_session', { id: s.id, albumId, started: Date.now() });
+  openUrl(s.pickerUri.replace(/\/$/, '') + '/autoclose');
+  waitBanner();
+  poll();
+}
+function waitBanner() {
+  setBanner('<div class="spin"></div><div class="txt"><b>Waiting for your pick</b>Select photos in Google Photos, then tap Done.</div><button class="icon" id="cancelPick" aria-label="Cancel"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button>');
+  $('cancelPick').onclick = cancelPick;
+}
+async function cancelPick() {
+  const s = ls.get('ue_session'); ls.del('ue_session'); setBanner(null); polling = false;
+  const tok = gToken();
+  if (s && tok) nhttp('DELETE', PICKER + '/sessions/' + s.id, { Authorization: 'Bearer ' + tok });
+}
+let polling = false;
+async function poll() {
+  if (polling) return; polling = true;
+  while (polling) {
+    const s = ls.get('ue_session');
+    if (!s) break;
+    const tok = gToken();
+    if (!tok || Date.now() - s.started > 45 * 60000) { ls.del('ue_session'); setBanner(null); toast('Selection timed out. Try again.'); break; }
+    const r = await nhttp('GET', PICKER + '/sessions/' + s.id, { Authorization: 'Bearer ' + tok });
+    if (r.status === 200) {
+      const j = JSON.parse(r.body);
+      if (j.mediaItemsSet) { polling = false; await importSession(s, tok); return; }
+    } else if (r.status === 404 || r.status === 400) { ls.del('ue_session'); setBanner(null); break; }
+    await new Promise(z => setTimeout(z, document.hidden ? 6000 : 3000));
+  }
+  polling = false;
+}
+let importing = false;
+async function importSession(s, tok) {
+  importing = true;
+  setBanner('<div class="spin"></div><div class="txt">Getting your selection…</div>');
+  const list = [];
+  let pageToken = '';
+  do {
+    const r = await nhttp('GET', `${PICKER}/mediaItems?sessionId=${encodeURIComponent(s.id)}&pageSize=100${pageToken ? '&pageToken=' + encodeURIComponent(pageToken) : ''}`, { Authorization: 'Bearer ' + tok });
+    if (r.status !== 200) { importing = false; setBanner(null); toast('Could not read your selection (' + r.status + ').'); return; }
+    const j = JSON.parse(r.body);
+    (j.mediaItems || []).forEach(m => list.push(m));
+    pageToken = j.nextPageToken || '';
+  } while (pageToken);
+
+  const aid = s.albumId;
+  let done = 0, saved = 0, skipped = 0, failed = 0;
+  const total = list.length;
+  const prog = () => setBanner(`<div class="spin"></div><div class="txt"><b>Saving ${Math.min(done + 1, total)} of ${total}</b>Keep the app open until it finishes.<div class="bar"><i style="width:${Math.round(done / Math.max(total, 1) * 100)}%"></i></div></div>`);
+  prog();
+  let firstCover = null;
+  const work = list.slice();
+  async function worker() {
+    while (work.length) {
+      const m = work.shift();
+      try {
+        const r = await saveItem(m, aid, tok);
+        if (r === 'skip') skipped++; else if (r) { saved++; if (!firstCover) firstCover = r; } else failed++;
+      } catch (e) { failed++; }
+      done++; prog();
+    }
+  }
+  await Promise.all([worker(), worker()]);
+  if (saved) {
+    const upd = { count: firebase.firestore.FieldValue.increment(saved), updatedAt: Date.now() };
+    const a = albums.find(x => x.id === aid);
+    if (firstCover && !(a && a.cover)) upd.cover = firstCover;
+    await albumsCol().doc(aid).update(upd).catch(() => {});
+  }
+  nhttp('DELETE', PICKER + '/sessions/' + s.id, { Authorization: 'Bearer ' + tok });
+  ls.del('ue_session');
+  importing = false;
+  setBanner(null);
+  toast(`${saved} saved` + (skipped ? ` · ${skipped} already in album` : '') + (failed ? ` · ${failed} failed` : ''));
+}
+async function saveItem(m, aid, tok) {
+  const docId = String(m.id).replace(/[^A-Za-z0-9_-]/g, '_').slice(0, 300);
+  const ref = itemsCol(aid).doc(docId);
+  if ((await ref.get()).exists) return 'skip';
+  const f = m.mediaFile || {};
+  const isVideo = m.type === 'VIDEO' || /^video\//.test(f.mimeType || '');
+  const dest = `https://api.cloudinary.com/v1_1/${CLOUD}/${isVideo ? 'video' : 'image'}/upload`;
+  const fields = { upload_preset: PRESET, tags: 'u_' + user.uid };
+  const hdr = { Authorization: 'Bearer ' + tok };
+  let r = await ntransfer(f.baseUrl + (isVideo ? '=dv' : '=d'), hdr, dest, fields, f.filename, f.mimeType);
+  if (r.status !== 200 && !isVideo) r = await ntransfer(f.baseUrl + '=w4096-h4096', hdr, dest, fields, (f.filename || 'photo').replace(/\.\w+$/, '') + '.jpg', 'image/jpeg');
+  if (r.status !== 200) return null;
+  const c = JSON.parse(r.body);
+  const md = f.mediaFileMetadata || {};
+  const it = {
+    type: isVideo ? 'video' : 'photo', publicId: c.public_id, url: c.secure_url,
+    width: c.width || +md.width || 0, height: c.height || +md.height || 0, bytes: c.bytes || 0,
+    filename: f.filename || '', takenAt: m.createTime ? Date.parse(m.createTime) : Date.now(), addedAt: Date.now()
+  };
+  await ref.set(it);
+  return thumbOf(it, 600);
+}
+function resumeWork() {
+  const s = ls.get('ue_session');
+  if (s && !polling && !importing) { waitBanner(); poll(); }
+}
+
+/* ---------- app lifecycle hooks ---------- */
+window.__onResume = () => { if (user) resumeWork(); };
+window.__busy = () => importing || !!sheetOpen || vIndex >= 0 || (document.activeElement && document.activeElement.tagName === 'INPUT');
+window.__back = () => {
+  if (sheetOpen) { closeSheet(); return true; }
+  if (vIndex >= 0) { closeViewer(); return true; }
+  if (!$('album').classList.contains('hidden')) { goHome(); return true; }
+  return false;
+};
+</script>
+</body>
+</html>

@@ -741,7 +741,7 @@ function offerUpdate(forced) {
     sh.querySelector('#upGo').onclick = async () => {
       if (!Native.installUpdate) { closeSheet(); openUrl(APK_URL); return; }
       sh.querySelector('#upGo').disabled = true; sh.querySelector('#upGo').textContent = 'Downloading\u2026';
-      const r = await new Promise(res => { const id = 'u' + (++seq); waiting[id] = res; Native.installUpdate(id, APK_URL); });
+      const r = await new Promise(res => { const id = 'u' + (++seq); waiting[id] = res; Native.installUpdate(id, (latest && latest.url) || APK_URL); });
       closeSheet();
       if (r.status === 2) toast('Allow \u201cinstall unknown apps\u201d for this app, then tap Update again.');
       else if (r.status !== 200) toast('Update failed: ' + r.body);

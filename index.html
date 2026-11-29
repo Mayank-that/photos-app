@@ -365,7 +365,7 @@ $('newAlbum').onclick = async () => {
 
 $('avatar').onclick = () => {
   sheet(`<h3 class="serif">${esc(user.displayName || 'Account')}</h3><p>${esc(user.email || '')}</p>
-    <button class="menu-item danger" id="signOut">Sign out</button>`, s => {
+    <button class="menu-item danger" id="signOut">Sign out</button><p style="margin:12px 0 0;font-size:12px">App version ${isNative && Native.version ? Native.version() : 'web'}</p>`, s => {
     s.querySelector('#signOut').onclick = async () => { closeSheet(); ls.del('ue_gtoken'); await auth.signOut(); };
   });
 };
@@ -489,7 +489,7 @@ async function startPick(albumId) {
   poll();
 }
 function waitBanner() {
-  setBanner('<div class="spin"></div><div class="txt"><b>Waiting for your pick</b>Select photos in Google Photos, then tap Done.</div><button class="icon" id="cancelPick" aria-label="Cancel"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button>');
+  setBanner('<div class="spin"></div><div class="txt"><b>Waiting for your pick</b>Select photos, tap Done, then press back to return here.</div><button class="icon" id="cancelPick" aria-label="Cancel"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button>');
   $('cancelPick').onclick = cancelPick;
 }
 async function cancelPick() {

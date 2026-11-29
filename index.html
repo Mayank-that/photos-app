@@ -213,6 +213,8 @@ function ntransfer(src, srcHeaders, dest, fields, filename, mime) {
   return new Promise(res => { const id = 't' + (++seq); waiting[id] = res; Native.transfer(id, src, JSON.stringify(srcHeaders || {}), dest, JSON.stringify(fields || {}), filename || '', mime || ''); });
 }
 function openUrl(u) { if (isNative) Native.openUrl(u); else window.open(u, '_blank'); }
+function openInApp(u) { if (isNative && Native.openInApp) Native.openInApp(u); else openUrl(u); }
+function backToApp() { if (isNative && Native.bringToFront) Native.bringToFront(); }
 
 /* ---------- ui helpers ---------- */
 let toastT;
@@ -298,7 +300,7 @@ $('forgot').onclick = async () => {
   try { await auth.sendPasswordResetEmail(email); toast('Reset link sent to ' + email); }
   catch (err) { $('authErr').textContent = niceErr(err); }
 };
-$('googleBtn').onclick = () => openUrl(PAGES + 'auth.html?mode=signin');
+$('googleBtn').onclick = () => openInApp(PAGES + 'auth.html?mode=signin');
 
 window.__onAuth = async raw => {
   let p; try { p = JSON.parse(raw); } catch (e) { return; }
@@ -460,10 +462,10 @@ $('vDelete').onclick = async () => {
 function gToken() { const t = ls.get('ue_gtoken'); return t && t.exp > Date.now() + 60000 ? t.t : null; }
 function needGoogle(albumId) {
   ls.set('ue_after_auth', albumId);
-  sheet(`<h3 class="serif">Connect Google Photos</h3><p>We’ll open Google in your browser. Pick your account and allow access. If Google says the app isn’t verified, tap <b>Advanced</b> → <b>Go to Photos App</b> — it’s your own app.</p>
+  sheet(`<h3 class="serif">Connect Google Photos</h3><p>We’ll open Google right here in the app. Pick your account and allow access. If Google says the app isn’t verified, tap <b>Advanced</b> → <b>Go to Photos App</b> — it’s your own app.</p>
     <div class="row"><button class="btn ghost" id="gpNo">Not now</button><button class="btn primary" id="gpGo">Continue</button></div>`, s => {
     s.querySelector('#gpNo').onclick = () => { ls.del('ue_after_auth'); closeSheet(); };
-    s.querySelector('#gpGo').onclick = () => { closeSheet(); openUrl(PAGES + 'auth.html?mode=photos'); };
+    s.querySelector('#gpGo').onclick = () => { closeSheet(); openInApp(PAGES + 'auth.html?mode=photos'); };
   });
 }
 let banner = null;
@@ -482,7 +484,7 @@ async function startPick(albumId) {
   if (r.status !== 200) { setBanner(null); toast('Google Photos error (' + r.status + '). Try again.'); return; }
   const s = JSON.parse(r.body);
   ls.set('ue_session', { id: s.id, albumId, started: Date.now() });
-  openUrl(s.pickerUri.replace(/\/$/, '') + '/autoclose');
+  openInApp(s.pickerUri.replace(/\/$/, '') + '/autoclose');
   waitBanner();
   poll();
 }
@@ -506,7 +508,7 @@ async function poll() {
     const r = await nhttp('GET', PICKER + '/sessions/' + s.id, { Authorization: 'Bearer ' + tok });
     if (r.status === 200) {
       const j = JSON.parse(r.body);
-      if (j.mediaItemsSet) { polling = false; await importSession(s, tok); return; }
+      if (j.mediaItemsSet) { polling = false; backToApp(); await importSession(s, tok); return; }
     } else if (r.status === 404 || r.status === 400) { ls.del('ue_session'); setBanner(null); break; }
     await new Promise(z => setTimeout(z, document.hidden ? 6000 : 3000));
   }

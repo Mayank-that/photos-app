@@ -723,16 +723,19 @@ async function importFiles(files, aid) {
 /* ---------- app updates ---------- */
 const VERSION_URL = 'https://api.github.com/repos/Mayank-that/photos-app/contents/apk/version.json?ref=main';
 const APK_URL = 'https://raw.githubusercontent.com/Mayank-that/photos-app/main/apk/UnforgettableExperiences.apk';
-let latest = null, lastCheck = 0, updateShown = false;
+// Newest APK version. Bumped together with apk/version.json; this file reaches phones within ~15s.
+const LATEST_APK = 7;
+let latest = null, updateShown = false, checking = false;
 async function checkUpdate(manual) {
-  if (!isNative || (!manual && Date.now() - lastCheck < 60000)) return;
-  lastCheck = Date.now();
-  const r = await nhttp('GET', VERSION_URL, { Accept: 'application/vnd.github.raw', 'User-Agent': 'UnforgettableExperiences' });
-  if (r.status !== 200) { if (manual) toast('Could not check for updates (' + r.status + '). Try again in a minute.'); return; }
-  try { latest = JSON.parse(r.body); } catch (e) { return; }
+  if (!isNative || checking) return;
   const have = +(Native.version ? Native.version() : 0);
-  if (latest && +latest.version > have && (manual || !updateShown)) offerUpdate(false);
-  else if (manual) toast('You have the latest version (' + have + ').');
+  if (LATEST_APK <= have) { if (manual) toast('You have the latest version (' + have + ').'); return; }
+  if (updateShown && !manual) return;
+  checking = true;
+  const r = await nhttp('GET', VERSION_URL, { Accept: 'application/vnd.github.raw', 'User-Agent': 'UnforgettableExperiences' });
+  checking = false;
+  try { if (r.status === 200) latest = JSON.parse(r.body); } catch (e) {}
+  offerUpdate(false);
 }
 function offerUpdate(forced) {
   updateShown = true;
@@ -756,6 +759,7 @@ function offerUpdate(forced) {
 /* ---------- app lifecycle hooks ---------- */
 window.__onResume = () => { if (user) resumeWork(); checkUpdate(); };
 setTimeout(checkUpdate, 3000);
+setInterval(checkUpdate, 30000);
 window.__pickerDone = () => { if (user) resumeWork(); };
 window.__busy = () => importing || !!sheetOpen || vIndex >= 0 || (document.activeElement && document.activeElement.tagName === 'INPUT');
 window.__back = () => {

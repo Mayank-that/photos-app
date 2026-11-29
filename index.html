@@ -374,7 +374,8 @@ $('newAlbum').onclick = async () => {
 
 $('avatar').onclick = () => {
   sheet(`<h3 class="serif">${esc(user.displayName || 'Account')}</h3><p>${esc(user.email || '')}</p>
-    <button class="menu-item danger" id="signOut">Sign out</button><p style="margin:12px 0 0;font-size:12px">App version ${isNative && Native.version ? Native.version() : 'web'}</p>`, s => {
+    <button class="menu-item" id="chkUpd">Check for updates</button><button class="menu-item danger" id="signOut">Sign out</button><p style="margin:12px 0 0;font-size:12px">App version ${isNative && Native.version ? Native.version() : 'web'}</p>`, s => {
+    s.querySelector('#chkUpd').onclick = () => { closeSheet(); checkUpdate(true); };
     s.querySelector('#signOut').onclick = async () => { closeSheet(); ls.del('ue_gtoken'); await auth.signOut(); };
   });
 };
@@ -723,13 +724,15 @@ async function importFiles(files, aid) {
 const VERSION_URL = 'https://api.github.com/repos/Mayank-that/photos-app/contents/apk/version.json?ref=main';
 const APK_URL = 'https://raw.githubusercontent.com/Mayank-that/photos-app/main/apk/UnforgettableExperiences.apk';
 let latest = null, lastCheck = 0, updateShown = false;
-async function checkUpdate() {
-  if (!isNative || Date.now() - lastCheck < 10 * 60000) return;
+async function checkUpdate(manual) {
+  if (!isNative || (!manual && Date.now() - lastCheck < 60000)) return;
   lastCheck = Date.now();
   const r = await nhttp('GET', VERSION_URL, { Accept: 'application/vnd.github.raw', 'User-Agent': 'UnforgettableExperiences' });
-  if (r.status !== 200) return;
+  if (r.status !== 200) { if (manual) toast('Could not check for updates (' + r.status + '). Try again in a minute.'); return; }
   try { latest = JSON.parse(r.body); } catch (e) { return; }
-  if (latest && +latest.version > +(Native.version ? Native.version() : 0) && !updateShown) offerUpdate(false);
+  const have = +(Native.version ? Native.version() : 0);
+  if (latest && +latest.version > have && (manual || !updateShown)) offerUpdate(false);
+  else if (manual) toast('You have the latest version (' + have + ').');
 }
 function offerUpdate(forced) {
   updateShown = true;

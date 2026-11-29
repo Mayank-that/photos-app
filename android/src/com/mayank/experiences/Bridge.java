@@ -27,7 +27,7 @@ public class Bridge {
         a.js("window.__native && window.__native(" + q(id) + "," + status + "," + q(body) + ")");
     }
 
-    @JavascriptInterface public String version() { return "6"; }
+    @JavascriptInterface public String version() { return "7"; }
 
     /** Downloads a newer APK and opens the Android installer for it. */
     @JavascriptInterface public void installUpdate(final String id, final String url) {
@@ -78,7 +78,9 @@ public class Bridge {
                         if (j.optBoolean("mediaItemsSet", false)) {
                             c.disconnect();
                             watchId = null;
-                            bringToFront();
+                            a.ui.post(new Runnable() { public void run() { a.closeInApp(); } });
+                            try { Thread.sleep(1500); } catch (InterruptedException ie) {}
+                            if (!a.resumed) bringToFront();
                             a.js("window.__pickerDone && window.__pickerDone()");
                             return;
                         }
@@ -91,6 +93,10 @@ public class Bridge {
     }
 
     @JavascriptInterface public void stopWatch() { watchId = null; }
+
+    @JavascriptInterface public void closeSheet() {
+        a.ui.post(new Runnable() { public void run() { a.closeInApp(); } });
+    }
 
     /** Opens a page in an in-app browser sheet (Custom Tab) so the user never leaves the app. */
     @JavascriptInterface public void openInApp(final String u) {

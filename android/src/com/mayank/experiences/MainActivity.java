@@ -27,6 +27,7 @@ public class MainActivity extends Activity {
     final Handler ui = new Handler(Looper.getMainLooper());
     String pendingPayload;
     ValueCallback<Uri[]> fileCb;
+    boolean sheetOpen = false, resumed = false;
     boolean pageReady = false;
 
     @Override
@@ -124,8 +125,15 @@ public class MainActivity extends Activity {
             i.putExtra("android.support.customtabs.extra.TITLE_VISIBILITY", 1);
             i.putExtra("androidx.browser.customtabs.extra.SHARE_STATE", 2);
             i.putExtra("android.support.customtabs.extra.ENABLE_URLBAR_HIDING", true);
-            startActivity(i);
+            startActivityForResult(i, 99);
+            sheetOpen = true;
         } catch (Exception e) { openExternal(u); }
+    }
+
+    /** Closes the in-app Google sheet we opened, without needing to start an activity from the background. */
+    void closeInApp() {
+        try { finishActivity(99); } catch (Exception ignored) {}
+        sheetOpen = false;
     }
 
     void js(final String code) {
@@ -150,6 +158,7 @@ public class MainActivity extends Activity {
 
     @Override
     protected void onActivityResult(int req, int res, Intent data) {
+        if (req == 99) { sheetOpen = false; return; }
         if (req != 77) { super.onActivityResult(req, res, data); return; }
         if (fileCb == null) return;
         Uri[] out = null;
@@ -176,6 +185,7 @@ public class MainActivity extends Activity {
     @Override
     protected void onResume() {
         super.onResume();
+        resumed = true;
         if (updater != null) updater.start();
         if (pageReady) js("window.__onResume && window.__onResume()");
     }
@@ -183,6 +193,7 @@ public class MainActivity extends Activity {
     @Override
     protected void onPause() {
         super.onPause();
+        resumed = false;
         if (updater != null) updater.stop();
     }
 

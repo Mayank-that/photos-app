@@ -220,7 +220,7 @@ function ntransfer(src, srcHeaders, dest, fields, filename, mime) {
 }
 function openUrl(u) { if (isNative) Native.openUrl(u); else window.open(u, '_blank'); }
 function openInApp(u) { if (isNative && Native.openInApp) Native.openInApp(u); else openUrl(u); }
-function backToApp() { if (isNative && Native.bringToFront) Native.bringToFront(); }
+function backToApp() { if (!isNative) return; if (Native.closeSheet) Native.closeSheet(); else if (Native.bringToFront) Native.bringToFront(); }
 
 /* ---------- ui helpers ---------- */
 let toastT;

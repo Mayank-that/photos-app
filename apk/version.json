@@ -1,4 +1,4 @@
 {
-  "version": 6,
-  "notes": "Phone gallery fix, correct photo counts, and updates from inside the app."
+  "version": 7,
+  "notes": "After you tap Done in Google Photos, the app now closes the Google screen and starts saving by itself."
 }

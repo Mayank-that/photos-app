@@ -161,7 +161,7 @@ input{font:inherit}
     <span style="flex:1"><b>Add from phone gallery</b><span>Photos and videos on this phone</span></span>
     <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#9A97A3" stroke-width="2.2" stroke-linecap="round"><path d="M9 6l6 6-6 6"/></svg>
   </button>
-  <input type="file" id="phoneFiles" accept="image/*,video/*" multiple class="hidden">
+  <input type="file" id="phoneFiles" accept="image/*,video/*" multiple style="position:fixed;left:-9999px;width:1px;height:1px;opacity:0">
   <div id="grid" class="grid"></div>
   <div id="gridEmpty" class="empty-state hidden">
     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="3" y="5" width="18" height="14" rx="3"/><path d="M7 15l3-3 3 3 2-2 3 3" stroke-linejoin="round"/></svg>
@@ -322,6 +322,7 @@ window.__onAuth = async raw => {
 };
 
 /* ---------- data ---------- */
+let didRecount = false;
 let user = null, albums = [], current = null, items = [], unsubAlbums = null, unsubItems = null;
 const userRef = () => db.collection('users').doc(user.uid);
 const albumsCol = () => userRef().collection('albums');
@@ -343,6 +344,7 @@ auth.onAuthStateChanged(u => {
   unsubAlbums = albumsCol().orderBy('createdAt', 'desc').onSnapshot(s => {
     albums = s.docs.map(d => ({ id: d.id, ...d.data() }));
     renderAlbums();
+    if (!didRecount && !s.metadata.fromCache) { didRecount = true; recountAll(); }
     if (current) { const a = albums.find(x => x.id === current.id); if (a) { current = a; renderAlbumHead(); } }
   }, e => toast('Could not load albums: ' + e.message));
   loadMediaIdx();
@@ -377,6 +379,16 @@ $('avatar').onclick = () => {
   });
 };
 
+/* ---------- accurate counts ---------- */
+async function recount(aid) {
+  try {
+    const snap = await itemsCol(aid).orderBy('takenAt', 'desc').get();
+    const first = snap.docs[0] ? snap.docs[0].data() : null;
+    await albumsCol().doc(aid).update({ count: snap.size, cover: first ? thumbOf(first, 600) : '', updatedAt: Date.now() });
+  } catch (e) {}
+}
+async function recountAll() { for (const a of albums.slice()) await recount(a.id); }
+
 /* ---------- album screen ---------- */
 function openAlbum(id, nameHint) {
   current = albums.find(a => a.id === id) || { id, name: nameHint || '', count: 0 };
@@ -388,6 +400,7 @@ function openAlbum(id, nameHint) {
   unsubItems = itemsCol(id).orderBy('takenAt', 'desc').onSnapshot(s => {
     items = s.docs.map(d => ({ id: d.id, ...d.data() }));
     renderGrid();
+    if (!s.metadata.fromCache && current && current.id === id && (current.count || 0) !== items.length) recount(id);
   }, e => toast('Could not load photos: ' + e.message));
 }
 function renderAlbumHead() {
@@ -453,7 +466,7 @@ $('vDelete').onclick = async () => {
   userRef().collection('media').doc(aid + '__' + it.id).delete().catch(() => {});
   mediaIdx = mediaIdx.filter(x => x.id !== aid + '__' + it.id);
   const rest = items.filter(x => x.id !== it.id);
-  await albumsCol().doc(aid).update({ count: firebase.firestore.FieldValue.increment(-1), cover: rest[0] ? thumbOf(rest[0], 600) : '', updatedAt: Date.now() });
+  await recount(aid);
   if (!rest.length) closeViewer(); else { vIndex = Math.min(vIndex, rest.length - 1); setTimeout(renderViewer, 300); }
 };
 (() => {
@@ -561,12 +574,7 @@ async function importSession(s, tok) {
     }
   }
   await Promise.all([worker(), worker()]);
-  if (saved) {
-    const upd = { count: firebase.firestore.FieldValue.increment(saved), updatedAt: Date.now() };
-    const a = albums.find(x => x.id === aid);
-    if (firstCover && !(a && a.cover)) upd.cover = firstCover;
-    await albumsCol().doc(aid).update(upd).catch(() => {});
-  }
+  await recount(aid);
   nhttp('DELETE', PICKER + '/sessions/' + s.id, { Authorization: 'Bearer ' + tok });
   ls.del('ue_session');
   importing = false;
@@ -647,12 +655,14 @@ function resumeWork() {
 /* ---------- phone gallery ---------- */
 $('addPhone').onclick = () => {
   if (importing) { toast('Please wait, still saving the last batch.'); return; }
+  if (isNative && (!Native.version || +Native.version() < 4)) { offerUpdate(true); return; }
   $('phoneFiles').value = '';
   $('phoneFiles').click();
 };
 $('phoneFiles').onchange = () => {
   const files = Array.from($('phoneFiles').files || []);
   if (files.length && current) importFiles(files, current.id);
+  else toast('No photos selected');
 };
 function hashStr(str) { let h1 = 0x811c9dc5, h2 = 0; for (let i = 0; i < str.length; i++) { h1 = Math.imul(h1 ^ str.charCodeAt(i), 16777619) >>> 0; h2 = (h2 * 31 + str.charCodeAt(i)) >>> 0; } return h1.toString(36) + h2.toString(36); }
 async function shrinkImage(file) {
@@ -703,19 +713,46 @@ async function importFiles(files, aid) {
     }
   }
   await Promise.all([worker(), worker()]);
-  if (saved) {
-    const upd = { count: firebase.firestore.FieldValue.increment(saved), updatedAt: Date.now() };
-    const a = albums.find(x => x.id === aid);
-    if (firstCover && !(a && a.cover)) upd.cover = firstCover;
-    await albumsCol().doc(aid).update(upd).catch(() => {});
-  }
+  await recount(aid);
   importing = false; setBanner(null);
   toast(`${saved} saved` + (skipped ? ` \u00b7 ${skipped} already in album` : '') + (dups ? ` \u00b7 ${dups} duplicate${dups > 1 ? 's' : ''} skipped` : '') + (failed ? ` \u00b7 ${failed} failed` : ''));
   if (failed) reportErrors(total, saved, failed);
 }
 
+/* ---------- app updates ---------- */
+const VERSION_URL = 'https://api.github.com/repos/Mayank-that/photos-app/contents/apk/version.json?ref=main';
+const APK_URL = 'https://raw.githubusercontent.com/Mayank-that/photos-app/main/apk/UnforgettableExperiences.apk';
+let latest = null, lastCheck = 0, updateShown = false;
+async function checkUpdate() {
+  if (!isNative || Date.now() - lastCheck < 10 * 60000) return;
+  lastCheck = Date.now();
+  const r = await nhttp('GET', VERSION_URL, { Accept: 'application/vnd.github.raw', 'User-Agent': 'UnforgettableExperiences' });
+  if (r.status !== 200) return;
+  try { latest = JSON.parse(r.body); } catch (e) { return; }
+  if (latest && +latest.version > +(Native.version ? Native.version() : 0) && !updateShown) offerUpdate(false);
+}
+function offerUpdate(forced) {
+  updateShown = true;
+  const notes = latest && latest.notes ? `<p>${esc(latest.notes)}</p>` : '';
+  sheet(`<h3 class="serif">${forced ? 'Update needed' : 'New version available'}</h3>
+    <p>${forced ? 'This feature needs the newest version of the app.' : 'A new version of the app is ready.'}</p>${notes}
+    <div class="row"><button class="btn ghost" id="upLater">Later</button><button class="btn primary" id="upGo">Update now</button></div>`, sh => {
+    sh.querySelector('#upLater').onclick = closeSheet;
+    sh.querySelector('#upGo').onclick = async () => {
+      if (!Native.installUpdate) { closeSheet(); openUrl(APK_URL); return; }
+      sh.querySelector('#upGo').disabled = true; sh.querySelector('#upGo').textContent = 'Downloading\u2026';
+      const r = await new Promise(res => { const id = 'u' + (++seq); waiting[id] = res; Native.installUpdate(id, APK_URL); });
+      closeSheet();
+      if (r.status === 2) toast('Allow \u201cinstall unknown apps\u201d for this app, then tap Update again.');
+      else if (r.status !== 200) toast('Update failed: ' + r.body);
+      updateShown = false;
+    };
+  });
+}
+
 /* ---------- app lifecycle hooks ---------- */
-window.__onResume = () => { if (user) resumeWork(); };
+window.__onResume = () => { if (user) resumeWork(); checkUpdate(); };
+setTimeout(checkUpdate, 3000);
 window.__pickerDone = () => { if (user) resumeWork(); };
 window.__busy = () => importing || !!sheetOpen || vIndex >= 0 || (document.activeElement && document.activeElement.tagName === 'INPUT');
 window.__back = () => {

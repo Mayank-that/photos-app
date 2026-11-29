@@ -527,6 +527,7 @@ async function importSession(s, tok) {
   } while (pageToken);
 
   const aid = s.albumId;
+  lastErrs = [];
   let done = 0, saved = 0, skipped = 0, failed = 0;
   const total = list.length;
   const prog = () => setBanner(`<div class="spin"></div><div class="txt"><b>Saving ${Math.min(done + 1, total)} of ${total}</b>Keep the app open until it finishes.<div class="bar"><i style="width:${Math.round(done / Math.max(total, 1) * 100)}%"></i></div></div>`);
@@ -539,7 +540,7 @@ async function importSession(s, tok) {
       try {
         const r = await saveItem(m, aid, tok);
         if (r === 'skip') skipped++; else if (r) { saved++; if (!firstCover) firstCover = r; } else failed++;
-      } catch (e) { failed++; }
+      } catch (e) { failed++; lastErrs.push('ERROR ' + (e && e.message)); }
       done++; prog();
     }
   }
@@ -555,11 +556,21 @@ async function importSession(s, tok) {
   importing = false;
   setBanner(null);
   toast(`${saved} saved` + (skipped ? ` · ${skipped} already in album` : '') + (failed ? ` · ${failed} failed` : ''));
+  if (failed) reportErrors(total, saved, failed);
 }
+let lastErrs = [];
+function reportErrors(total, saved, failed) {
+  const appV = (isNative && Native.version) ? Native.version() : 'web';
+  userRef().collection('debug').add({ at: Date.now(), appV, total, saved, failed, errors: lastErrs.slice(0, 20) }).catch(() => {});
+  sheet(`<h3 class="serif">${failed} couldn\u2019t be saved</h3><p>The reason has been noted so it can be fixed. Details:</p>
+    <div style="max-height:40vh;overflow:auto;font:12px/1.5 ui-monospace,monospace;color:var(--muted);background:var(--bg);border:1px solid var(--line);border-radius:12px;padding:10px;word-break:break-all">${lastErrs.slice(0, 5).map(esc).join('<br><br>')}</div>
+    <div class="row" style="margin-top:14px"><button class="btn primary" id="errOk">OK</button></div>`, sh => sh.querySelector('#errOk').onclick = closeSheet);
+}
+
 async function saveItem(m, aid, tok) {
   const docId = String(m.id).replace(/[^A-Za-z0-9_-]/g, '_').slice(0, 300);
   const ref = itemsCol(aid).doc(docId);
-  if ((await ref.get()).exists) return 'skip';
+  try { if ((await ref.get()).exists) return 'skip'; } catch (e) {}
   const f = m.mediaFile || {};
   const isVideo = m.type === 'VIDEO' || /^video\//.test(f.mimeType || '');
   const dest = `https://api.cloudinary.com/v1_1/${CLOUD}/${isVideo ? 'video' : 'image'}/upload`;
@@ -567,7 +578,7 @@ async function saveItem(m, aid, tok) {
   const hdr = { Authorization: 'Bearer ' + tok };
   let r = await ntransfer(f.baseUrl + (isVideo ? '=dv' : '=d'), hdr, dest, fields, f.filename, f.mimeType);
   if (r.status !== 200 && !isVideo) r = await ntransfer(f.baseUrl + '=w4096-h4096', hdr, dest, fields, (f.filename || 'photo').replace(/\.\w+$/, '') + '.jpg', 'image/jpeg');
-  if (r.status !== 200) return null;
+  if (r.status !== 200) { lastErrs.push((f.filename || m.id) + ' \u2192 ' + String(r.body || ('status ' + r.status)).slice(0, 300)); return null; }
   const c = JSON.parse(r.body);
   const md = f.mediaFileMetadata || {};
   const it = {
@@ -575,7 +586,7 @@ async function saveItem(m, aid, tok) {
     width: c.width || +md.width || 0, height: c.height || +md.height || 0, bytes: c.bytes || 0,
     filename: f.filename || '', takenAt: m.createTime ? Date.parse(m.createTime) : Date.now(), addedAt: Date.now()
   };
-  await ref.set(it);
+  try { await ref.set(it); } catch (e) { lastErrs.push((f.filename || m.id) + ' \u2192 SAVE ' + e.message); return null; }
   return thumbOf(it, 600);
 }
 function resumeWork() {

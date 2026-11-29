@@ -721,10 +721,10 @@ async function importFiles(files, aid) {
 }
 
 /* ---------- app updates ---------- */
-const VERSION_URL = 'https://api.github.com/repos/Mayank-that/photos-app/contents/apk/version.json?ref=main';
+const VERSION_URL = PAGES + 'apk/version.json';
 const APK_URL = 'https://raw.githubusercontent.com/Mayank-that/photos-app/main/apk/UnforgettableExperiences.apk';
 // Newest APK version. Bumped together with apk/version.json; this file reaches phones within ~15s.
-const LATEST_APK = 7;
+const LATEST_APK = 8;
 let latest = null, updateShown = false, checking = false;
 async function checkUpdate(manual) {
   if (!isNative || checking) return;
@@ -732,7 +732,7 @@ async function checkUpdate(manual) {
   if (LATEST_APK <= have) { if (manual) toast('You have the latest version (' + have + ').'); return; }
   if (updateShown && !manual) return;
   checking = true;
-  const r = await nhttp('GET', VERSION_URL, { Accept: 'application/vnd.github.raw', 'User-Agent': 'UnforgettableExperiences' });
+  const r = await nhttp('GET', VERSION_URL + '?t=' + Date.now(), {});
   checking = false;
   try { if (r.status === 200) latest = JSON.parse(r.body); } catch (e) {}
   offerUpdate(false);

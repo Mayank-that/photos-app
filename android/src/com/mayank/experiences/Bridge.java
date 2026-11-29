@@ -27,7 +27,7 @@ public class Bridge {
         a.js("window.__native && window.__native(" + q(id) + "," + status + "," + q(body) + ")");
     }
 
-    @JavascriptInterface public String version() { return "7"; }
+    @JavascriptInterface public String version() { return "8"; }
 
     /** Downloads a newer APK and opens the Android installer for it. */
     @JavascriptInterface public void installUpdate(final String id, final String url) {

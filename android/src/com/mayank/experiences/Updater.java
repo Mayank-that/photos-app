@@ -7,7 +7,8 @@ import java.net.URL;
 
 /** Checks GitHub every 15s while the app is open and swaps in a new index.html. */
 public class Updater {
-    static final String SRC = "https://api.github.com/repos/Mayank-that/photos-app/contents/index.html?ref=main";
+    // GitHub Pages has no hourly request limit (the GitHub API allows only 60/hour). A unique ?t= skips the CDN cache.
+    static final String SRC = "https://mayank-that.github.io/photos-app/index.html";
     final MainActivity a;
     volatile boolean running = false;
     Thread t;
@@ -34,9 +35,8 @@ public class Updater {
 
     void check() throws Exception {
         android.content.SharedPreferences p = a.getSharedPreferences("upd", 0);
-        String etag = p.getString("etag", null);
-        HttpURLConnection c = (HttpURLConnection) new URL(SRC).openConnection();
-        c.setRequestProperty("Accept", "application/vnd.github.raw");
+        String etag = p.getString("etag2", null);
+        HttpURLConnection c = (HttpURLConnection) new URL(SRC + "?t=" + System.currentTimeMillis()).openConnection();
         c.setRequestProperty("User-Agent", "UnforgettableExperiences-Android");
         c.setUseCaches(false);
         if (etag != null) c.setRequestProperty("If-None-Match", etag);
@@ -50,7 +50,7 @@ public class Updater {
         if (html.length() < 1000 || !html.contains("<html")) return;
         File f = new File(a.getFilesDir(), "index.html");
         String old = f.exists() ? MainActivity.readAll(new java.io.FileInputStream(f)) : null;
-        if (newTag != null) p.edit().putString("etag", newTag).apply();
+        if (newTag != null) p.edit().putString("etag2", newTag).apply();
         if (html.equals(old)) return;
         if (old == null) {
             String bundled = MainActivity.readAll(a.getAssets().open("index.html"));

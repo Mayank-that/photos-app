@@ -76,6 +76,47 @@ input{font:inherit}
 .tile .play{position:absolute;right:6px;bottom:6px;width:22px;height:22px;border-radius:50%;background:rgba(0,0,0,.55);display:grid;place-items:center}
 .tile .play svg{width:10px;height:10px}
 
+/* drawer */
+#drawer{position:fixed;inset:0;z-index:45;pointer-events:none}
+#drawer .dim{position:absolute;inset:0;background:rgba(0,0,0,.55);opacity:0;transition:opacity .2s}
+#drawer .panel{position:absolute;left:0;top:0;bottom:0;width:min(300px,82vw);background:var(--surface);border-right:1px solid var(--line);transform:translateX(-102%);transition:transform .22s ease;padding:calc(var(--safeT) + 22px) 14px calc(var(--safeB) + 18px);display:flex;flex-direction:column}
+#drawer.open{pointer-events:auto}
+#drawer.open .dim{opacity:1}
+#drawer.open .panel{transform:none}
+.dbrand{display:flex;align-items:center;gap:12px;padding:0 8px 22px;border-bottom:1px solid var(--line);margin-bottom:12px}
+.dbrand svg{width:40px;height:40px}
+.dbrand b{font-size:17px;line-height:1.2}
+.navi{display:flex;align-items:center;gap:14px;width:100%;height:50px;padding:0 12px;border-radius:14px;color:var(--muted);font-weight:500;text-align:left}
+.navi svg{width:22px;height:22px}
+.navi.on{background:var(--surface2);color:var(--text)}
+.navi.on svg{color:var(--accent)}
+.navi .n{margin-left:auto;font-size:13px;color:var(--muted)}
+
+/* movies */
+.movies{display:grid;grid-template-columns:repeat(auto-fill,minmax(104px,1fr));gap:14px 10px}
+.movie{text-align:left}
+.poster{aspect-ratio:2/3;border-radius:12px;background:var(--surface) center/cover no-repeat;border:1px solid var(--line);position:relative;overflow:hidden}
+.poster.gen{display:flex;flex-direction:column;justify-content:flex-end;padding:10px;background:linear-gradient(160deg,var(--g1),var(--g2))}
+.poster.gen b{font:600 15px/1.15 Fraunces,Georgia,serif;color:#fff;text-shadow:0 1px 8px rgba(0,0,0,.4);word-break:break-word}
+.poster.gen span{font-size:11px;color:rgba(255,255,255,.8);margin-top:4px}
+.poster .stars{position:absolute;left:6px;bottom:6px;font-size:11px;background:rgba(0,0,0,.6);color:var(--accent);padding:2px 6px;border-radius:8px}
+.movie b{display:block;margin:6px 2px 0;font-size:13px;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.movie span{display:block;margin:0 2px;color:var(--muted);font-size:12px}
+.msearch{display:flex;gap:8px;margin-bottom:12px}
+.msearch input{flex:1;height:48px;border-radius:14px;border:1px solid var(--line);background:var(--bg);color:var(--text);padding:0 14px;outline:none}
+.msearch input:focus{border-color:var(--accent)}
+.mres{max-height:46vh;overflow:auto;margin:0 -6px}
+.mrow{display:flex;gap:12px;align-items:center;width:100%;padding:8px 6px;border-radius:12px;text-align:left}
+.mrow:active{background:var(--surface2)}
+.mrow .th{width:44px;height:64px;border-radius:8px;background:var(--surface2) center/cover no-repeat;flex:none}
+.mrow b{display:block;font-weight:600}
+.mrow span{display:block;color:var(--muted);font-size:13px}
+.starsIn{display:flex;gap:6px;margin:4px 0 14px}
+.starsIn button{font-size:30px;line-height:1;color:#4A4753}
+.starsIn button.on{color:var(--accent)}
+.mhead{display:flex;gap:14px;margin-bottom:14px}
+.mhead .poster{width:88px;flex:none}
+
 /* sheet + modal */
 .scrim{position:fixed;inset:0;background:rgba(0,0,0,.6);z-index:40;display:flex;align-items:flex-end;justify-content:center}
 .sheet{width:100%;max-width:520px;background:var(--surface);border:1px solid var(--line);border-bottom:0;border-radius:24px 24px 0 0;padding:20px 18px calc(var(--safeB) + 18px);animation:up .22s ease}
@@ -145,6 +186,7 @@ input{font:inherit}
 <!-- HOME -->
 <section id="home" class="screen hidden">
   <div class="top">
+    <button class="icon" data-menu aria-label="Menu"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M4 7h16M4 12h16M4 17h10"/></svg></button>
     <h2 class="serif"><small id="hello">Hello</small>Your albums</h2>
     <button class="avatar" id="avatar">?</button>
   </div>
@@ -156,6 +198,31 @@ input{font:inherit}
   </div>
   <button class="fab" id="newAlbum"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>New album</button>
 </section>
+
+<!-- MOVIES -->
+<section id="movies" class="screen hidden">
+  <div class="top">
+    <button class="icon" data-menu aria-label="Menu"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M4 7h16M4 12h16M4 17h10"/></svg></button>
+    <h2 class="serif"><small id="movieCount">0 movies</small>Watched movies</h2>
+  </div>
+  <div id="movieGrid" class="movies"></div>
+  <div id="moviesEmpty" class="empty-state hidden">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="3" y="4" width="18" height="16" rx="3"/><path d="M3 9h18M8 4v5M16 4v5"/></svg>
+    <h3 class="serif">No movies yet</h3>
+    Keep a list of every movie you’ve watched.
+  </div>
+  <button class="fab" id="addMovie"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>Add movie</button>
+  <input type="file" id="posterFile" accept="image/*" style="position:fixed;left:-9999px;width:1px;height:1px;opacity:0">
+</section>
+
+<div id="drawer">
+  <div class="dim"></div>
+  <nav class="panel">
+    <div class="dbrand"><svg viewBox="0 0 64 64"><rect width="64" height="64" rx="16" fill="#1C1A22"/><rect x="14" y="18" width="36" height="30" rx="6" fill="none" stroke="#F2B84B" stroke-width="3"/><path d="M18 42l9-10 7 7 5-5 8 8" fill="none" stroke="#F4F1EA" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/><circle cx="41" cy="26" r="3.5" fill="#F2B84B"/></svg><b class="serif">Unforgettable<br>Experiences</b></div>
+    <button class="navi on" data-go="home"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="5" width="18" height="14" rx="3"/><path d="M7 15l3-3 3 3 2-2 3 3" stroke-linejoin="round"/></svg>Albums<span class="n" id="navAlbums"></span></button>
+    <button class="navi" data-go="movies"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="4" width="18" height="16" rx="3"/><path d="M3 9h18M8 4v5M16 4v5"/></svg>Watched movies<span class="n" id="navMovies"></span></button>
+  </nav>
+</div>
 
 <!-- ALBUM -->
 <section id="album" class="screen hidden">
@@ -274,7 +341,7 @@ function ask({ title, text, ok = 'OK', danger = false, input = null }) {
     });
   });
 }
-function show(id) { ['auth', 'home', 'album'].forEach(s => $(s).classList.toggle('hidden', s !== id)); }
+function show(id) { ['auth', 'home', 'album', 'movies'].forEach(s => $(s).classList.toggle('hidden', s !== id)); }
 
 /* ---------- auth ---------- */
 let signUp = false;
@@ -357,12 +424,15 @@ auth.onAuthStateChanged(u => {
   user = u;
   if (unsubAlbums) { unsubAlbums(); unsubAlbums = null; }
   if (unsubItems) { unsubItems(); unsubItems = null; }
-  if (!u) { show('auth'); return; }
+  if (unsubMovies) { unsubMovies(); unsubMovies = null; }
+  if (!u) { closeDrawer(); show('auth'); return; }
   renderHello();
   show('home');
+  startMovies();
   unsubAlbums = albumsCol().orderBy('createdAt', 'desc').onSnapshot(s => {
     albums = s.docs.map(d => ({ id: d.id, ...d.data() }));
     renderAlbums();
+    $('navAlbums').textContent = albums.length || '';
     if (!didRecount && !s.metadata.fromCache) { didRecount = true; recountAll(); }
     if (current) { const a = albums.find(x => x.id === current.id); if (a) { current = a; renderAlbumHead(); } }
   }, e => toast('Could not load albums: ' + e.message));
@@ -421,6 +491,134 @@ async function recount(aid) {
   } catch (e) {}
 }
 async function recountAll() { for (const a of albums.slice()) await recount(a.id); }
+
+/* ---------- left menu ---------- */
+function openDrawer() { $('drawer').classList.add('open'); }
+function closeDrawer() { $('drawer').classList.remove('open'); }
+document.querySelectorAll('[data-menu]').forEach(b => b.onclick = openDrawer);
+$('drawer').querySelector('.dim').onclick = closeDrawer;
+$('drawer').querySelectorAll('[data-go]').forEach(b => b.onclick = () => {
+  closeDrawer();
+  $('drawer').querySelectorAll('.navi').forEach(x => x.classList.toggle('on', x === b));
+  if (b.dataset.go === 'movies') { if (unsubItems) { unsubItems(); unsubItems = null; } current = null; show('movies'); }
+  else goHome();
+});
+(() => { // swipe from the left edge opens the menu, swipe left closes it
+  let x0 = null, y0 = 0;
+  document.addEventListener('touchstart', e => { const t = e.touches[0]; x0 = t.clientX; y0 = t.clientY; }, { passive: true });
+  document.addEventListener('touchend', e => {
+    if (x0 === null) return; const t = e.changedTouches[0], dx = t.clientX - x0, dy = Math.abs(t.clientY - y0);
+    const open = $('drawer').classList.contains('open');
+    if (!open && x0 < 24 && dx > 60 && dy < 60 && user && vIndex < 0 && !sheetOpen && ($('home').offsetParent || $('movies').offsetParent)) openDrawer();
+    else if (open && dx < -60 && dy < 60) closeDrawer();
+    x0 = null;
+  }, { passive: true });
+})();
+
+/* ---------- watched movies ---------- */
+let movies = [], unsubMovies = null;
+const moviesCol = () => userRef().collection('movies');
+function startMovies() {
+  if (unsubMovies) unsubMovies();
+  unsubMovies = moviesCol().orderBy('watchedAt', 'desc').onSnapshot(s => {
+    movies = s.docs.map(d => ({ id: d.id, ...d.data() }));
+    renderMovies();
+  }, e => toast('Could not load movies: ' + e.message));
+}
+const GRADS = [['#3B2A6B','#C2477A'],['#123B5A','#2FA39A'],['#5A2A12','#E0913A'],['#1F3B1F','#8BBF4A'],['#3A1238','#E06C5A'],['#152238','#5A7BE0']];
+function gradFor(t) { let h = 0; for (const ch of String(t)) h = (h * 31 + ch.charCodeAt(0)) >>> 0; return GRADS[h % GRADS.length]; }
+const starTxt = n => n ? '\u2605'.repeat(n) : '';
+function posterHtml(m, cls = '') {
+  if (m.poster) return `<div class="poster ${cls}" style="background-image:url('${esc(m.poster)}')">${m.rating ? `<span class="stars">${starTxt(m.rating)}</span>` : ''}</div>`;
+  const [g1, g2] = gradFor(m.title);
+  return `<div class="poster gen ${cls}" style="--g1:${g1};--g2:${g2}"><b>${esc(m.title)}</b>${m.year ? `<span>${esc(m.year)}</span>` : ''}${m.rating ? `<span class="stars" style="position:static;margin-top:6px;align-self:flex-start">${starTxt(m.rating)}</span>` : ''}</div>`;
+}
+function renderMovies() {
+  $('movieCount').textContent = `${movies.length} ${movies.length === 1 ? 'movie' : 'movies'}`;
+  $('navMovies').textContent = movies.length || '';
+  $('moviesEmpty').classList.toggle('hidden', movies.length > 0);
+  $('movieGrid').innerHTML = movies.map((m, i) => `<button class="movie" data-i="${i}">${posterHtml(m)}<b>${esc(m.title)}</b><span>${m.watchedAt ? new Date(m.watchedAt).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' }) : ''}</span></button>`).join('');
+  $('movieGrid').querySelectorAll('.movie').forEach(b => b.onclick = () => movieSheet(movies[+b.dataset.i]));
+}
+async function wikiSearch(q) {
+  const u = 'https://en.wikipedia.org/w/api.php?action=query&format=json&origin=*&generator=search&gsrlimit=8&prop=pageimages|description&piprop=thumbnail&pithumbsize=400&gsrsearch=' + encodeURIComponent(q + ' film');
+  const j = await fetch(u).then(r => r.json());
+  const ps = Object.values((j.query && j.query.pages) || {}).sort((a, b) => a.index - b.index);
+  const films = ps.filter(p => /film|movie|series|documentary/i.test(p.description || ''));
+  return (films.length ? films : ps).map(p => {
+    const y = ((p.description || '').match(/\b(18|19|20)\d{2}\b/) || [])[0] || '';
+    return { title: p.title.replace(/\s*\((\d{4} )?film\)$/i, ''), year: y, about: p.description || '', poster: p.thumbnail ? p.thumbnail.source : '', wiki: 'https://en.wikipedia.org/?curid=' + p.pageid };
+  });
+}
+$('addMovie').onclick = () => {
+  sheet(`<h3 class="serif">Add a movie</h3><p>Search by name. If it\u2019s not found, you can add it by name.</p>
+    <form class="msearch" id="mForm"><input id="mQ" placeholder="Movie name" autocomplete="off" enterkeyhint="search"><button class="btn primary" style="width:auto;padding:0 18px">Search</button></form>
+    <div class="mres" id="mRes"></div>`, sh => {
+    const q = sh.querySelector('#mQ'), res = sh.querySelector('#mRes');
+    setTimeout(() => q.focus(), 60);
+    sh.querySelector('#mForm').onsubmit = async e => {
+      e.preventDefault();
+      const term = q.value.trim(); if (!term) return;
+      q.blur();
+      res.innerHTML = '<div style="display:flex;gap:10px;align-items:center;color:var(--muted);padding:10px"><div class="spin"></div>Searching\u2026</div>';
+      let list = [];
+      try { list = await wikiSearch(term); } catch (err) {}
+      const manual = `<button class="mrow" data-manual="1"><div class="th" style="display:grid;place-items:center;color:var(--accent);font-size:22px">+</div><div><b>Add \u201c${esc(term)}\u201d</b><span>Save it with just the name</span></div></button>`;
+      res.innerHTML = list.map((m, i) => `<button class="mrow" data-i="${i}"><div class="th" ${m.poster ? `style="background-image:url('${esc(m.poster)}')"` : ''}></div><div><b>${esc(m.title)}</b><span>${esc(m.about || '')}</span></div></button>`).join('') + manual;
+      res.querySelectorAll('.mrow').forEach(b => b.onclick = () => {
+        const pick = b.dataset.manual ? { title: term, year: '', about: '', poster: '', wiki: '' } : list[+b.dataset.i];
+        movieSheet(pick, true);
+      });
+    };
+  });
+};
+let posterTarget = null;
+$('posterFile').onchange = async () => {
+  const f = ($('posterFile').files || [])[0]; const cb = posterTarget; posterTarget = null;
+  if (!f || !cb) return;
+  toast('Uploading poster\u2026');
+  try { const { c } = await uploadFile(f); cb(c.secure_url.replace('/upload/', '/upload/c_fill,g_auto,w_500,h_750,q_auto,f_auto/')); }
+  catch (e) { toast('Poster upload failed'); }
+};
+function movieSheet(m, isNew) {
+  const d = { ...m, rating: m.rating || 0, watchedAt: m.watchedAt || Date.now(), note: m.note || '' };
+  const today = new Date(d.watchedAt); const iso = new Date(today.getTime() - today.getTimezoneOffset() * 60000).toISOString().slice(0, 10);
+  sheet(`<div class="mhead"><div id="mPoster">${posterHtml(d)}</div><div style="min-width:0">
+      <h3 class="serif" style="margin:2px 0 4px">${esc(d.title)}</h3><p style="margin:0 0 10px;font-size:13px">${esc(d.about || d.year || '')}</p>
+      <button class="link" id="mPosterBtn" style="margin:0;font-size:14px">${d.poster ? 'Change poster' : 'Add poster from gallery'}</button></div></div>
+    <label class="field"><span>Watched on</span><input type="date" id="mDate" value="${iso}"></label>
+    <span style="display:block;font-size:13px;color:var(--muted);margin:0 0 2px 2px">Your rating</span>
+    <div class="starsIn" id="mStars">${[1,2,3,4,5].map(n => `<button data-n="${n}" class="${n <= d.rating ? 'on' : ''}">\u2605</button>`).join('')}</div>
+    <label class="field"><span>Note (optional)</span><input id="mNote" value="${esc(d.note)}" maxlength="200" placeholder="What did you think?"></label>
+    <div class="row">${isNew ? '<button class="btn ghost" id="mCancel">Cancel</button>' : '<button class="btn ghost" id="mDel" style="color:var(--danger)">Delete</button>'}<button class="btn primary" id="mSave">${isNew ? 'Save movie' : 'Save'}</button></div>`, sh => {
+    sh.querySelectorAll('#mStars button').forEach(b => b.onclick = () => {
+      d.rating = d.rating === +b.dataset.n ? 0 : +b.dataset.n;
+      sh.querySelectorAll('#mStars button').forEach(x => x.classList.toggle('on', +x.dataset.n <= d.rating));
+    });
+    sh.querySelector('#mPosterBtn').onclick = () => {
+      posterTarget = url => { d.poster = url; const box = sh.querySelector('#mPoster'); if (box) box.innerHTML = posterHtml(d); };
+      $('posterFile').value = ''; $('posterFile').click();
+    };
+    const cancel = sh.querySelector('#mCancel'); if (cancel) cancel.onclick = closeSheet;
+    const del = sh.querySelector('#mDel');
+    if (del) del.onclick = async () => {
+      const ok = await ask({ title: 'Delete this movie?', text: d.title + ' will be removed from your watched list.', ok: 'Delete', danger: true });
+      if (ok) { await moviesCol().doc(m.id).delete(); toast('Movie deleted'); }
+    };
+    sh.querySelector('#mSave').onclick = async () => {
+      const dv = sh.querySelector('#mDate').value;
+      const rec = { title: d.title, year: d.year || '', about: d.about || '', poster: d.poster || '', wiki: d.wiki || '',
+        rating: d.rating || 0, note: sh.querySelector('#mNote').value.trim(), watchedAt: dv ? Date.parse(dv + 'T12:00:00') : Date.now(), updatedAt: Date.now() };
+      closeSheet();
+      try {
+        if (isNew) {
+          if (movies.some(x => x.title.toLowerCase() === rec.title.toLowerCase() && (x.year || '') === rec.year)) { toast('Already in your watched list'); return; }
+          await moviesCol().add({ ...rec, addedAt: Date.now() }); toast('Added to watched movies');
+        } else { await moviesCol().doc(m.id).update(rec); toast('Saved'); }
+      } catch (e) { toast('Could not save: ' + e.message); }
+    };
+  });
+}
 
 /* ---------- album screen ---------- */
 function openAlbum(id, nameHint) {
@@ -859,12 +1057,14 @@ window.__onResume = () => { if (user) { resumeWork(); setTimeout(sendLog, 4000);
 setTimeout(checkUpdate, 3000);
 setInterval(checkUpdate, 30000);
 window.__pickerDone = () => { if (user) { resumeWork(); setTimeout(sendLog, 3000); } };
-window.__busy = () => importing || !!sheetOpen || vIndex >= 0 || (document.activeElement && document.activeElement.tagName === 'INPUT');
+window.__busy = () => importing || !!sheetOpen || $('drawer').classList.contains('open') || vIndex >= 0 || (document.activeElement && document.activeElement.tagName === 'INPUT');
 window.__back = () => {
   if (sheetOpen) { closeSheet(); return true; }
+  if ($('drawer').classList.contains('open')) { closeDrawer(); return true; }
   if (vIndex >= 0) { closeViewer(); return true; }
   if (selected.size) { clearSel(); return true; }
   if (!$('album').classList.contains('hidden')) { goHome(); return true; }
+  if (!$('movies').classList.contains('hidden')) { $('drawer').querySelector('[data-go="home"]').click(); return true; }
   return false;
 };
 </script>

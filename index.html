@@ -156,11 +156,17 @@ input{font:inherit}
     <span style="flex:1"><b>Add from Google Photos</b><span>Pick photos or a whole album</span></span>
     <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#9A97A3" stroke-width="2.2" stroke-linecap="round"><path d="M9 6l6 6-6 6"/></svg>
   </button>
+  <button class="add-gp" id="addPhone">
+    <span class="gp" style="background:var(--accent)"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#1A1306" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="6" y="2" width="12" height="20" rx="3"/><path d="M10 18h4"/></svg></span>
+    <span style="flex:1"><b>Add from phone gallery</b><span>Photos and videos on this phone</span></span>
+    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#9A97A3" stroke-width="2.2" stroke-linecap="round"><path d="M9 6l6 6-6 6"/></svg>
+  </button>
+  <input type="file" id="phoneFiles" accept="image/*,video/*" multiple class="hidden">
   <div id="grid" class="grid"></div>
   <div id="gridEmpty" class="empty-state hidden">
     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="3" y="5" width="18" height="14" rx="3"/><path d="M7 15l3-3 3 3 2-2 3 3" stroke-linejoin="round"/></svg>
     <h3 class="serif">This album is empty</h3>
-    Tap “Add from Google Photos” to bring in your memories.
+    Add photos from Google Photos or your phone gallery.
   </div>
 </section>
 
@@ -594,6 +600,76 @@ async function saveItem(m, aid, tok) {
 function resumeWork() {
   const s = ls.get('ue_session');
   if (s && !polling && !importing) { waitBanner(); poll(); }
+}
+
+/* ---------- phone gallery ---------- */
+$('addPhone').onclick = () => {
+  if (importing) { toast('Please wait, still saving the last batch.'); return; }
+  $('phoneFiles').value = '';
+  $('phoneFiles').click();
+};
+$('phoneFiles').onchange = () => {
+  const files = Array.from($('phoneFiles').files || []);
+  if (files.length && current) importFiles(files, current.id);
+};
+function hashStr(str) { let h1 = 0x811c9dc5, h2 = 0; for (let i = 0; i < str.length; i++) { h1 = Math.imul(h1 ^ str.charCodeAt(i), 16777619) >>> 0; h2 = (h2 * 31 + str.charCodeAt(i)) >>> 0; } return h1.toString(36) + h2.toString(36); }
+async function shrinkImage(file) {
+  const bmp = await createImageBitmap(file);
+  const k = Math.min(1, 4096 / Math.max(bmp.width, bmp.height));
+  const c = document.createElement('canvas');
+  c.width = Math.round(bmp.width * k); c.height = Math.round(bmp.height * k);
+  c.getContext('2d').drawImage(bmp, 0, 0, c.width, c.height);
+  return await new Promise(r => c.toBlob(b => r(b), 'image/jpeg', 0.9));
+}
+async function uploadFile(file) {
+  const isVideo = /^video\//.test(file.type);
+  let blob = file;
+  if (!isVideo && file.size > 9.5 * 1024 * 1024) blob = await shrinkImage(file);
+  if (isVideo && file.size > 100 * 1024 * 1024) throw new Error('video is bigger than 100MB (free plan limit)');
+  const fd = new FormData();
+  fd.append('upload_preset', PRESET);
+  fd.append('tags', 'u_' + user.uid);
+  fd.append('file', blob, file.name || 'file');
+  const r = await fetch(`https://api.cloudinary.com/v1_1/${CLOUD}/${isVideo ? 'video' : 'image'}/upload`, { method: 'POST', body: fd });
+  const t = await r.text();
+  if (!r.ok) throw new Error('UPLOAD ' + r.status + ': ' + t.slice(0, 200));
+  return { c: JSON.parse(t), isVideo };
+}
+async function importFiles(files, aid) {
+  importing = true; lastErrs = [];
+  const total = files.length;
+  let done = 0, saved = 0, skipped = 0, failed = 0, firstCover = null;
+  const prog = () => setBanner(`<div class="spin"></div><div class="txt"><b>Saving ${Math.min(done + 1, total)} of ${total}</b>Keep the app open until it finishes.<div class="bar"><i style="width:${Math.round(done / Math.max(total, 1) * 100)}%"></i></div></div>`);
+  prog();
+  const work = files.slice();
+  async function worker() {
+    while (work.length) {
+      const file = work.shift();
+      try {
+        const ref = itemsCol(aid).doc('p_' + hashStr(file.name + '|' + file.size + '|' + file.lastModified));
+        let exists = false; try { exists = (await ref.get()).exists; } catch (e) {}
+        if (exists) skipped++;
+        else {
+          const { c, isVideo } = await uploadFile(file);
+          const it = { type: isVideo ? 'video' : 'photo', publicId: c.public_id, url: c.secure_url, width: c.width || 0, height: c.height || 0, bytes: c.bytes || 0,
+            filename: file.name || '', takenAt: file.lastModified || Date.now(), addedAt: Date.now(), source: 'phone' };
+          await ref.set(it);
+          saved++; if (!firstCover) firstCover = thumbOf(it, 600);
+        }
+      } catch (e) { failed++; lastErrs.push((file.name || 'file') + ' \u2192 ' + (e && e.message)); }
+      done++; prog();
+    }
+  }
+  await Promise.all([worker(), worker()]);
+  if (saved) {
+    const upd = { count: firebase.firestore.FieldValue.increment(saved), updatedAt: Date.now() };
+    const a = albums.find(x => x.id === aid);
+    if (firstCover && !(a && a.cover)) upd.cover = firstCover;
+    await albumsCol().doc(aid).update(upd).catch(() => {});
+  }
+  importing = false; setBanner(null);
+  toast(`${saved} saved` + (skipped ? ` \u00b7 ${skipped} already in album` : '') + (failed ? ` \u00b7 ${failed} failed` : ''));
+  if (failed) reportErrors(total, saved, failed);
 }
 
 /* ---------- app lifecycle hooks ---------- */

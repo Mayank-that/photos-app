@@ -1,5 +1,5 @@
 {
-  "version": 7,
-  "url": "https://raw.githubusercontent.com/Mayank-that/photos-app/1f6f88941a79d495e8b445c26a45e3a9936e762f/apk/UnforgettableExperiences.apk",
-  "notes": "After you tap Done in Google Photos, the app now closes the Google screen and starts saving by itself."
+  "version": 8,
+  "url": "https://raw.githubusercontent.com/Mayank-that/photos-app/8beab141ad01045afa87f32d530a9ea3a03c99cc/apk/UnforgettableExperiences.apk",
+  "notes": "Faster, more reliable updates, and the Google Photos screen closes by itself after Done."
 }

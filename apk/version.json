@@ -1,5 +1,5 @@
 {
-  "version": 8,
-  "url": "https://raw.githubusercontent.com/Mayank-that/photos-app/8beab141ad01045afa87f32d530a9ea3a03c99cc/apk/UnforgettableExperiences.apk",
-  "notes": "Faster, more reliable updates, and the Google Photos screen closes by itself after Done."
+  "version": 9,
+  "url": "https://raw.githubusercontent.com/Mayank-that/photos-app/e0eb62059e53faf261741191529e8c28b9605b3c/apk/UnforgettableExperiences.apk",
+  "notes": "Google Photos opens as a sheet over the app and returns by itself after Done."
 }

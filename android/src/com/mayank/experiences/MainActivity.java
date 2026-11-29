@@ -125,15 +125,28 @@ public class MainActivity extends Activity {
             i.putExtra("android.support.customtabs.extra.TITLE_VISIBILITY", 1);
             i.putExtra("androidx.browser.customtabs.extra.SHARE_STATE", 2);
             i.putExtra("android.support.customtabs.extra.ENABLE_URLBAR_HIDING", true);
+            int h = (int) (getResources().getDisplayMetrics().heightPixels * 0.9);
+            i.putExtra("androidx.browser.customtabs.extra.INITIAL_ACTIVITY_HEIGHT_PX", h);
+            i.putExtra("androidx.browser.customtabs.extra.ACTIVITY_HEIGHT_RESIZE_BEHAVIOR", 1);
+            i.putExtra("androidx.browser.customtabs.extra.TOOLBAR_CORNER_RADIUS_DP", 16);
             startActivityForResult(i, 99);
             sheetOpen = true;
+            log("sheet opened (taskId " + getTaskId() + ")");
         } catch (Exception e) { openExternal(u); }
     }
 
     /** Closes the in-app Google sheet we opened, without needing to start an activity from the background. */
     void closeInApp() {
-        try { finishActivity(99); } catch (Exception ignored) {}
+        log("closeInApp: sheetOpen=" + sheetOpen + " resumed=" + resumed);
+        try { finishActivity(99); log("finishActivity(99) called"); } catch (Exception e) { log("finishActivity error " + e); }
         sheetOpen = false;
+    }
+
+    static final StringBuilder LOG = new StringBuilder();
+    static synchronized void log(String m) {
+        String line = new java.text.SimpleDateFormat("HH:mm:ss", java.util.Locale.US).format(new java.util.Date()) + " " + m + "\n";
+        LOG.append(line);
+        if (LOG.length() > 6000) LOG.delete(0, LOG.length() - 6000);
     }
 
     void js(final String code) {
@@ -158,7 +171,7 @@ public class MainActivity extends Activity {
 
     @Override
     protected void onActivityResult(int req, int res, Intent data) {
-        if (req == 99) { sheetOpen = false; return; }
+        if (req == 99) { log("sheet result " + res); sheetOpen = false; return; }
         if (req != 77) { super.onActivityResult(req, res, data); return; }
         if (fileCb == null) return;
         Uri[] out = null;
@@ -186,6 +199,7 @@ public class MainActivity extends Activity {
     protected void onResume() {
         super.onResume();
         resumed = true;
+        log("app resumed");
         if (updater != null) updater.start();
         if (pageReady) js("window.__onResume && window.__onResume()");
     }
@@ -194,6 +208,7 @@ public class MainActivity extends Activity {
     protected void onPause() {
         super.onPause();
         resumed = false;
+        log("app paused");
         if (updater != null) updater.stop();
     }
 

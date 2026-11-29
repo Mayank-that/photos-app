@@ -27,7 +27,9 @@ public class Bridge {
         a.js("window.__native && window.__native(" + q(id) + "," + status + "," + q(body) + ")");
     }
 
-    @JavascriptInterface public String version() { return "8"; }
+    @JavascriptInterface public String version() { return "9"; }
+
+    @JavascriptInterface public String nativeLog() { synchronized (MainActivity.class) { return MainActivity.LOG.toString(); } }
 
     /** Downloads a newer APK and opens the Android installer for it. */
     @JavascriptInterface public void installUpdate(final String id, final String url) {
@@ -65,6 +67,7 @@ public class Bridge {
     @JavascriptInterface public void watchPicker(final String sessionUrl, final String token) {
         final String my = sessionUrl + "#" + System.nanoTime();
         watchId = my;
+        MainActivity.log("watch start");
         new Thread(new Runnable() { public void run() {
             long end = System.currentTimeMillis() + 45 * 60 * 1000L;
             while (my.equals(watchId) && System.currentTimeMillis() < end) {
@@ -73,20 +76,23 @@ public class Bridge {
                     c.setRequestProperty("Authorization", "Bearer " + token);
                     c.setConnectTimeout(15000); c.setReadTimeout(15000);
                     int code = c.getResponseCode();
+                    if (code != 200) MainActivity.log("watch poll " + code);
                     if (code == 200) {
                         JSONObject j = new JSONObject(MainActivity.readAll(c.getInputStream()));
                         if (j.optBoolean("mediaItemsSet", false)) {
+                            MainActivity.log("watch: picked, closing sheet");
                             c.disconnect();
                             watchId = null;
                             a.ui.post(new Runnable() { public void run() { a.closeInApp(); } });
                             try { Thread.sleep(1500); } catch (InterruptedException ie) {}
-                            if (!a.resumed) bringToFront();
+                            MainActivity.log("after close resumed=" + a.resumed);
+                            if (!a.resumed) { MainActivity.log("bringToFront"); bringToFront(); }
                             a.js("window.__pickerDone && window.__pickerDone()");
                             return;
                         }
                     } else if (code == 401 || code == 404) { c.disconnect(); watchId = null; return; }
                     c.disconnect();
-                } catch (Exception ignored) {}
+                } catch (Exception e) { MainActivity.log("watch error " + e.getMessage()); }
                 try { Thread.sleep(1500); } catch (InterruptedException e) { return; }
             }
         }}).start();

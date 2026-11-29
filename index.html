@@ -724,7 +724,7 @@ async function importFiles(files, aid) {
 const VERSION_URL = PAGES + 'apk/version.json';
 const APK_URL = 'https://raw.githubusercontent.com/Mayank-that/photos-app/main/apk/UnforgettableExperiences.apk';
 // Newest APK version. Bumped together with apk/version.json; this file reaches phones within ~15s.
-const LATEST_APK = 8;
+const LATEST_APK = 9;
 let latest = null, updateShown = false, checking = false;
 async function checkUpdate(manual) {
   if (!isNative || checking) return;
@@ -757,10 +757,14 @@ function offerUpdate(forced) {
 }
 
 /* ---------- app lifecycle hooks ---------- */
-window.__onResume = () => { if (user) resumeWork(); checkUpdate(); };
+function sendLog() {
+  if (!user || !isNative || !Native.nativeLog) return;
+  try { userRef().collection('debug').doc('native').set({ at: Date.now(), appV: Native.version(), log: Native.nativeLog().slice(-5000) }).catch(() => {}); } catch (e) {}
+}
+window.__onResume = () => { if (user) { resumeWork(); setTimeout(sendLog, 4000); } checkUpdate(); };
 setTimeout(checkUpdate, 3000);
 setInterval(checkUpdate, 30000);
-window.__pickerDone = () => { if (user) resumeWork(); };
+window.__pickerDone = () => { if (user) { resumeWork(); setTimeout(sendLog, 3000); } };
 window.__busy = () => importing || !!sheetOpen || vIndex >= 0 || (document.activeElement && document.activeElement.tagName === 'INPUT');
 window.__back = () => {
   if (sheetOpen) { closeSheet(); return true; }

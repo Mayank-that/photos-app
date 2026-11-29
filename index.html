@@ -353,7 +353,15 @@ auth.onAuthStateChanged(u => {
 
 const imgUrl = (pid, t) => `https://res.cloudinary.com/${CLOUD}/image/upload/${t}/${pid}`;
 const vidThumb = (pid, t) => `https://res.cloudinary.com/${CLOUD}/video/upload/so_0,${t}/${pid}.jpg`;
-const thumbOf = (it, size = 400) => it.type === 'video' ? vidThumb(it.publicId, `c_fill,w_${size},h_${size},q_auto`) : imgUrl(it.publicId, `c_fill,w_${size},h_${size},q_auto,f_auto`);
+/* Screenshots: hide the phone's status bar (top) and navigation bar (bottom) when showing them. The original stays untouched. */
+const autoCrop = () => ls.get('ue_autocrop') !== false;
+const isShot = it => it.type !== 'video' && /screenshot|screen_shot|scrnshot/i.test(it.filename || '') && it.width > 0 && it.height > it.width;
+function cropPart(it) {
+  if (!autoCrop() || !isShot(it)) return '';
+  const top = Math.round(it.height * 0.038), bottom = Math.round(it.height * 0.046);
+  return `c_crop,x_0,y_${top},w_${it.width},h_${it.height - top - bottom}/`;
+}
+const thumbOf = (it, size = 400) => it.type === 'video' ? vidThumb(it.publicId, `c_fill,w_${size},h_${size},q_auto`) : imgUrl(it.publicId, `${cropPart(it)}c_fill,w_${size},h_${size},q_auto,f_auto`);
 
 function renderAlbums() {
   $('albumsEmpty').classList.toggle('hidden', albums.length > 0);
@@ -374,8 +382,13 @@ $('newAlbum').onclick = async () => {
 
 $('avatar').onclick = () => {
   sheet(`<h3 class="serif">${esc(user.displayName || 'Account')}</h3><p>${esc(user.email || '')}</p>
-    <button class="menu-item" id="chkUpd">Check for updates</button><button class="menu-item danger" id="signOut">Sign out</button><p style="margin:12px 0 0;font-size:12px">App version ${isNative && Native.version ? Native.version() : 'web'}</p>`, s => {
+    <button class="menu-item" id="cropTgl" style="justify-content:space-between">Auto-crop screenshots<b style="color:var(--accent)">${autoCrop() ? 'On' : 'Off'}</b></button><button class="menu-item" id="chkUpd">Check for updates</button><button class="menu-item danger" id="signOut">Sign out</button><p style="margin:12px 0 0;font-size:12px">App version ${isNative && Native.version ? Native.version() : 'web'}</p>`, s => {
     s.querySelector('#chkUpd').onclick = () => { closeSheet(); checkUpdate(true); };
+    s.querySelector('#cropTgl').onclick = () => {
+      ls.set('ue_autocrop', !autoCrop()); closeSheet();
+      renderGrid(); albums.forEach(a => recount(a.id));
+      toast('Auto-crop screenshots: ' + (autoCrop() ? 'On' : 'Off'));
+    };
     s.querySelector('#signOut').onclick = async () => { closeSheet(); ls.del('ue_gtoken'); await auth.signOut(); };
   });
 };
@@ -455,7 +468,7 @@ function renderViewer() {
   $('vMeta').textContent = (d ? d.toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' }) : '') + `  ·  ${vIndex + 1} of ${items.length}`;
   $('stage').innerHTML = it.type === 'video'
     ? `<video src="${it.url}" controls autoplay playsinline poster="${vidThumb(it.publicId, 'w_1200,q_auto')}"></video>`
-    : `<img src="${imgUrl(it.publicId, 'w_2000,q_auto,f_auto')}" alt="">`;
+    : `<img src="${imgUrl(it.publicId, cropPart(it) + 'w_2000,q_auto,f_auto')}" alt="">`;
 }
 $('vClose').onclick = closeViewer;
 $('vDelete').onclick = async () => {

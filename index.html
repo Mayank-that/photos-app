@@ -21,7 +21,8 @@ input{font:inherit}
 .screen{position:fixed;inset:0;overflow-y:auto;padding:calc(var(--safeT) + 12px) 16px calc(var(--safeB) + 110px)}
 
 /* auth */
-#auth{display:flex;flex-direction:column;justify-content:center;padding:32px 24px;background:radial-gradient(120% 70% at 50% -10%,#2A2113 0%,var(--bg) 62%)}
+#auth{display:flex;flex-direction:column;justify-content:safe center;padding:32px max(24px,calc(50% - 220px));background:radial-gradient(120% 70% at 50% -10%,#2A2113 0%,var(--bg) 62%)}
+#auth>*{flex-shrink:0}
 .brand{display:flex;flex-direction:column;align-items:center;text-align:center;margin-bottom:28px}
 .brand svg{width:72px;height:72px;margin-bottom:18px}
 .brand h1{font-size:30px;line-height:1.1;margin:0 0 8px;font-weight:600}
@@ -52,7 +53,7 @@ input{font:inherit}
 .avatar{width:42px;height:42px;border-radius:50%;background:var(--surface2);border:1px solid var(--line);display:grid;place-items:center;font-weight:600;color:var(--accent);flex:none}
 
 /* albums */
-.albums{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+.albums{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:14px}
 .album{text-align:left}
 .cover{aspect-ratio:1;border-radius:var(--r);background:var(--surface) center/cover no-repeat;border:1px solid var(--line);position:relative;overflow:hidden}
 .cover.empty{display:grid;place-items:center;color:#55525E}
@@ -70,7 +71,7 @@ input{font:inherit}
 .add-gp .gp{width:40px;height:40px;border-radius:12px;background:#fff;display:grid;place-items:center;flex:none}
 .add-gp b{display:block}
 .add-gp span{color:var(--muted);font-size:13px}
-.grid{display:grid;grid-template-columns:repeat(3,1fr);gap:3px;margin:0 -12px}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(110px,1fr));gap:3px;margin:0 -12px}
 .tile{aspect-ratio:1;background:var(--surface) center/cover no-repeat;position:relative}
 .tile .play{position:absolute;right:6px;bottom:6px;width:22px;height:22px;border-radius:50%;background:rgba(0,0,0,.55);display:grid;place-items:center}
 .tile .play svg{width:10px;height:10px}

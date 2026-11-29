@@ -345,6 +345,7 @@ auth.onAuthStateChanged(u => {
     renderAlbums();
     if (current) { const a = albums.find(x => x.id === current.id); if (a) { current = a; renderAlbumHead(); } }
   }, e => toast('Could not load albums: ' + e.message));
+  loadMediaIdx();
   resumeWork();
 });
 
@@ -421,6 +422,9 @@ $('albumMenu').onclick = () => {
         const b = db.batch(); snap.docs.slice(i, i + 400).forEach(d => b.delete(d.ref)); await b.commit();
       }
       await albumsCol().doc(id).delete();
+      const ms = await userRef().collection('media').where('albumId', '==', id).get().catch(() => null);
+      if (ms) for (const d of ms.docs) await d.ref.delete();
+      mediaIdx = mediaIdx.filter(x => x.albumId !== id);
       toast('Album deleted');
     };
   });
@@ -446,6 +450,8 @@ $('vDelete').onclick = async () => {
   if (!ok) return;
   const aid = current.id;
   await itemsCol(aid).doc(it.id).delete();
+  userRef().collection('media').doc(aid + '__' + it.id).delete().catch(() => {});
+  mediaIdx = mediaIdx.filter(x => x.id !== aid + '__' + it.id);
   const rest = items.filter(x => x.id !== it.id);
   await albumsCol().doc(aid).update({ count: firebase.firestore.FieldValue.increment(-1), cover: rest[0] ? thumbOf(rest[0], 600) : '', updatedAt: Date.now() });
   if (!rest.length) closeViewer(); else { vIndex = Math.min(vIndex, rest.length - 1); setTimeout(renderViewer, 300); }
@@ -491,6 +497,7 @@ async function startPick(albumId) {
   const s = JSON.parse(r.body);
   ls.set('ue_session', { id: s.id, albumId, started: Date.now() });
   openInApp(s.pickerUri.replace(/\/$/, '') + '/autoclose');
+  if (isNative && Native.watchPicker) Native.watchPicker(PICKER + '/sessions/' + s.id, tok);
   waitBanner();
   poll();
 }
@@ -500,6 +507,7 @@ function waitBanner() {
 }
 async function cancelPick() {
   const s = ls.get('ue_session'); ls.del('ue_session'); setBanner(null); polling = false;
+  if (isNative && Native.stopWatch) Native.stopWatch();
   const tok = gToken();
   if (s && tok) nhttp('DELETE', PICKER + '/sessions/' + s.id, { Authorization: 'Bearer ' + tok });
 }
@@ -536,7 +544,7 @@ async function importSession(s, tok) {
 
   const aid = s.albumId;
   lastErrs = [];
-  let done = 0, saved = 0, skipped = 0, failed = 0;
+  let done = 0, saved = 0, skipped = 0, failed = 0, dups = 0;
   const total = list.length;
   const prog = () => setBanner(`<div class="spin"></div><div class="txt"><b>Saving ${Math.min(done + 1, total)} of ${total}</b>Keep the app open until it finishes.<div class="bar"><i style="width:${Math.round(done / Math.max(total, 1) * 100)}%"></i></div></div>`);
   prog();
@@ -547,7 +555,7 @@ async function importSession(s, tok) {
       const m = work.shift();
       try {
         const r = await saveItem(m, aid, tok);
-        if (r === 'skip') skipped++; else if (r) { saved++; if (!firstCover) firstCover = r; } else failed++;
+        if (r === 'skip') skipped++; else if (r === 'dup') dups++; else if (r) { saved++; if (!firstCover) firstCover = r; } else failed++;
       } catch (e) { failed++; lastErrs.push('ERROR ' + (e && e.message)); }
       done++; prog();
     }
@@ -563,7 +571,7 @@ async function importSession(s, tok) {
   ls.del('ue_session');
   importing = false;
   setBanner(null);
-  toast(`${saved} saved` + (skipped ? ` · ${skipped} already in album` : '') + (failed ? ` · ${failed} failed` : ''));
+  toast(`${saved} saved` + (skipped ? ` · ${skipped} already in album` : '') + (dups ? ` · ${dups} duplicate${dups > 1 ? 's' : ''} skipped` : '') + (failed ? ` · ${failed} failed` : ''));
   if (failed) reportErrors(total, saved, failed);
 }
 let lastErrs = [];
@@ -573,6 +581,41 @@ function reportErrors(total, saved, failed) {
   sheet(`<h3 class="serif">${failed} couldn\u2019t be saved</h3><p>The reason has been noted so it can be fixed. Details:</p>
     <div style="max-height:40vh;overflow:auto;font:12px/1.5 ui-monospace,monospace;color:var(--muted);background:var(--bg);border:1px solid var(--line);border-radius:12px;padding:10px;word-break:break-all">${lastErrs.slice(0, 5).map(esc).join('<br><br>')}</div>
     <div class="row" style="margin-top:14px"><button class="btn primary" id="errOk">OK</button></div>`, sh => sh.querySelector('#errOk').onclick = closeSheet);
+}
+
+/* ---------- duplicate detection ---------- */
+let mediaIdx = [], mediaLoaded = false;
+async function loadMediaIdx() {
+  mediaLoaded = false;
+  try { const s = await userRef().collection('media').get(); mediaIdx = s.docs.map(d => ({ id: d.id, ...d.data() })); } catch (e) { mediaIdx = []; }
+  mediaLoaded = true;
+}
+const NIB = [0,1,1,2,1,2,2,3,1,2,2,3,2,3,3,4];
+function hamming(a, b) {
+  if (!a || !b || a.length !== b.length) return 99;
+  let d = 0; for (let i = 0; i < a.length; i++) d += NIB[parseInt(a[i], 16) ^ parseInt(b[i], 16)];
+  return d;
+}
+function findDup(c) {
+  return mediaIdx.find(m => (c.etag && m.etag === c.etag) || (c.phash && m.phash && hamming(c.phash, m.phash) <= 4));
+}
+function dropUpload(c) {
+  if (!c.delete_token) return;
+  const fd = new FormData(); fd.append('token', c.delete_token);
+  fetch(`https://api.cloudinary.com/v1_1/${CLOUD}/delete_by_token`, { method: 'POST', body: fd }).catch(() => {});
+}
+/* Saves an uploaded item unless it duplicates one already in the user's library. */
+async function commitItem(c, aid, ref, it) {
+  if (!mediaLoaded) await loadMediaIdx();
+  const dup = findDup(c);
+  if (dup) { dropUpload(c); return 'dup'; }
+  it.etag = c.etag || ''; it.phash = c.phash || '';
+  await ref.set(it);
+  const entry = { etag: it.etag, phash: it.phash, albumId: aid, itemId: ref.id, at: Date.now() };
+  const mid = aid + '__' + ref.id;
+  mediaIdx.push({ id: mid, ...entry });
+  userRef().collection('media').doc(mid).set(entry).catch(() => {});
+  return thumbOf(it, 600);
 }
 
 async function saveItem(m, aid, tok) {
@@ -594,8 +637,7 @@ async function saveItem(m, aid, tok) {
     width: c.width || +md.width || 0, height: c.height || +md.height || 0, bytes: c.bytes || 0,
     filename: f.filename || '', takenAt: m.createTime ? Date.parse(m.createTime) : Date.now(), addedAt: Date.now()
   };
-  try { await ref.set(it); } catch (e) { lastErrs.push((f.filename || m.id) + ' \u2192 SAVE ' + e.message); return null; }
-  return thumbOf(it, 600);
+  try { return await commitItem(c, aid, ref, it); } catch (e) { lastErrs.push((f.filename || m.id) + ' \u2192 SAVE ' + e.message); return null; }
 }
 function resumeWork() {
   const s = ls.get('ue_session');
@@ -638,7 +680,7 @@ async function uploadFile(file) {
 async function importFiles(files, aid) {
   importing = true; lastErrs = [];
   const total = files.length;
-  let done = 0, saved = 0, skipped = 0, failed = 0, firstCover = null;
+  let done = 0, saved = 0, skipped = 0, failed = 0, dups = 0, firstCover = null;
   const prog = () => setBanner(`<div class="spin"></div><div class="txt"><b>Saving ${Math.min(done + 1, total)} of ${total}</b>Keep the app open until it finishes.<div class="bar"><i style="width:${Math.round(done / Math.max(total, 1) * 100)}%"></i></div></div>`);
   prog();
   const work = files.slice();
@@ -653,8 +695,8 @@ async function importFiles(files, aid) {
           const { c, isVideo } = await uploadFile(file);
           const it = { type: isVideo ? 'video' : 'photo', publicId: c.public_id, url: c.secure_url, width: c.width || 0, height: c.height || 0, bytes: c.bytes || 0,
             filename: file.name || '', takenAt: file.lastModified || Date.now(), addedAt: Date.now(), source: 'phone' };
-          await ref.set(it);
-          saved++; if (!firstCover) firstCover = thumbOf(it, 600);
+          const r = await commitItem(c, aid, ref, it);
+          if (r === 'dup') dups++; else { saved++; if (!firstCover) firstCover = r; }
         }
       } catch (e) { failed++; lastErrs.push((file.name || 'file') + ' \u2192 ' + (e && e.message)); }
       done++; prog();
@@ -668,12 +710,13 @@ async function importFiles(files, aid) {
     await albumsCol().doc(aid).update(upd).catch(() => {});
   }
   importing = false; setBanner(null);
-  toast(`${saved} saved` + (skipped ? ` \u00b7 ${skipped} already in album` : '') + (failed ? ` \u00b7 ${failed} failed` : ''));
+  toast(`${saved} saved` + (skipped ? ` \u00b7 ${skipped} already in album` : '') + (dups ? ` \u00b7 ${dups} duplicate${dups > 1 ? 's' : ''} skipped` : '') + (failed ? ` \u00b7 ${failed} failed` : ''));
   if (failed) reportErrors(total, saved, failed);
 }
 
 /* ---------- app lifecycle hooks ---------- */
 window.__onResume = () => { if (user) resumeWork(); };
+window.__pickerDone = () => { if (user) resumeWork(); };
 window.__busy = () => importing || !!sheetOpen || vIndex >= 0 || (document.activeElement && document.activeElement.tagName === 'INPUT');
 window.__back = () => {
   if (sheetOpen) { closeSheet(); return true; }

@@ -118,6 +118,17 @@ input{font:inherit}
 .mhead{display:flex;gap:14px;margin-bottom:14px}
 .mhead .poster{width:88px;flex:none}
 
+/* numbered movie list */
+.mlist{display:flex;flex-direction:column;background:var(--surface);border:1px solid var(--line);border-radius:var(--r);overflow:hidden}
+.mli{display:flex;align-items:center;gap:12px;width:100%;min-height:52px;padding:10px 14px;border-bottom:1px solid var(--line);text-align:left;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+.mli:last-child{border-bottom:0}
+.mli:active{background:var(--surface2)}
+.mli .no{width:34px;flex:none;color:var(--muted);font-variant-numeric:tabular-nums;text-align:right}
+.mli .t{flex:1;min-width:0}
+.mli .t b{display:block;font-weight:500;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.mli .t span{display:block;font-size:12px;color:var(--muted)}
+.mli .st{color:var(--accent);font-size:12px;flex:none;letter-spacing:1px}
+
 /* sheet + modal */
 .scrim{position:fixed;inset:0;background:rgba(0,0,0,.6);z-index:40;display:flex;align-items:flex-end;justify-content:center}
 .sheet{width:100%;max-width:520px;background:var(--surface);border:1px solid var(--line);border-bottom:0;border-radius:24px 24px 0 0;padding:20px 18px calc(var(--safeB) + 18px);animation:up .22s ease}
@@ -210,7 +221,7 @@ input{font:inherit}
     <input id="movieQ" type="search" placeholder="Search your movies" enterkeyhint="search">
   </form>
   <div id="movieAddQ"></div>
-  <div id="movieGrid" class="movies"></div>
+  <div id="movieGrid" class="mlist"></div>
   <div id="moviesEmpty" class="empty-state hidden">
     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="3" y="4" width="18" height="16" rx="3"/><path d="M3 9h18M8 4v5M16 4v5"/></svg>
     <h3 class="serif">No movies yet</h3>
@@ -527,12 +538,14 @@ function startMovies() {
   if (unsubMovies) unsubMovies();
   unsubMovies = moviesCol().onSnapshot(s => {
     movies = s.docs.map(d => ({ id: d.id, ...d.data() }))
-      .sort((a, b) => sortOf(b) - sortOf(a));
+      .sort((a, b) => rankOf(a) - rankOf(b));
     renderMovies();
     if (!s.metadata.fromCache) maybeImportMovies(s);
   }, e => toast('Could not load movies: ' + e.message));
 }
 const sortOf = m => m.sortKey || m.watchedAt || m.addedAt || 0;
+// Movies from the Google Doc keep their doc number (1, 2, 3...); movies added later go after them, oldest first.
+const rankOf = m => m.source === 'doc' && m.sortKey ? (1700000000000 - m.sortKey) : 1e7 + (m.addedAt || m.sortKey || 0) / 1e6;
 const normTitle = t => String(t || '').toLowerCase().replace(/[^a-z0-9]/g, '');
 
 /* One-time import of the "Movies ive watched" Google Doc list into this account, then duplicate cleanup. */
@@ -596,8 +609,13 @@ function renderMovies() {
   $('movieAddQ').innerHTML = q && !exact ? `<button class="mrow" id="addFromQ" style="margin:0 0 12px;background:var(--surface);border:1px solid var(--line)"><div class="th" style="display:grid;place-items:center;color:var(--accent);font-size:24px">+</div><div><b>${shown.length ? 'Add' : 'Not in your list \u2014 add'} \u201c${esc(raw)}\u201d</b><span>Save it to your watched movies</span></div></button>` : '';
   const addBtn = $('addFromQ');
   if (addBtn) addBtn.onclick = () => movieSheet({ title: raw, year: '', about: '', poster: '', wiki: '' }, true);
-  $('movieGrid').innerHTML = shown.map(m => `<button class="movie" data-id="${m.id}">${posterHtml(m)}<b>${esc(m.title)}</b><span>${m.watchedAt ? new Date(m.watchedAt).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' }) : esc(m.year || '')}</span></button>`).join('');
-  $('movieGrid').querySelectorAll('.movie').forEach(b => {
+  const numOf = new Map(movies.map((m, i) => [m.id, i + 1]));
+  $('movieGrid').classList.toggle('hidden', shown.length === 0);
+  $('movieGrid').innerHTML = shown.map(m => {
+    const sub = [m.year, m.watchedAt ? 'Watched ' + new Date(m.watchedAt).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' }) : '', m.note].filter(Boolean).join(' \u00b7 ');
+    return `<button class="mli" data-id="${m.id}"><span class="no">${numOf.get(m.id)}.</span><span class="t"><b>${esc(m.title)}</b>${sub ? `<span>${esc(sub)}</span>` : ''}</span>${m.rating ? `<span class="st">${starTxt(m.rating)}</span>` : ''}</button>`;
+  }).join('');
+  $('movieGrid').querySelectorAll('.mli').forEach(b => {
     const m = movies.find(x => x.id === b.dataset.id);
     let timer = null, longDone = false;
     b.addEventListener('touchstart', () => { longDone = false; timer = setTimeout(() => { longDone = true; if (navigator.vibrate) navigator.vibrate(25); deleteMovie(m); }, 500); }, { passive: true });
@@ -689,6 +707,7 @@ function movieSheet(m, isNew) {
           if (movies.some(x => normTitle(x.title) === normTitle(rec.title) && (!x.year || !rec.year || x.year === rec.year))) { toast('Already in your watched list'); return; }
           await moviesCol().add({ ...rec, sortKey: Date.now(), addedAt: Date.now() }); toast('Added to watched movies');
           $('movieQ').value = ''; renderMovies();
+          setTimeout(() => { const sc = $('movies'); sc.scrollTo({ top: sc.scrollHeight, behavior: 'smooth' }); }, 400);
         } else { await moviesCol().doc(m.id).update(rec); toast('Saved'); }
       } catch (e) { toast('Could not save: ' + e.message); }
     };

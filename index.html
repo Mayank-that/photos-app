@@ -676,8 +676,9 @@ function movieSheet(m, isNew) {
   let iso = '';
   if (d.watchedAt) { const t = new Date(d.watchedAt); iso = new Date(t.getTime() - t.getTimezoneOffset() * 60000).toISOString().slice(0, 10); }
   sheet(`<div class="mhead"><div id="mPoster">${posterHtml(d)}</div><div style="min-width:0">
-      <h3 class="serif" style="margin:2px 0 4px">${esc(d.title)}</h3><p style="margin:0 0 10px;font-size:13px">${esc(d.about || d.year || '')}</p>
+      <h3 class="serif" style="margin:2px 0 4px">${isNew ? 'Add movie' : 'Edit movie'}</h3><p style="margin:0 0 10px;font-size:13px">${esc(d.about || d.year || '')}</p>
       <button class="link" id="mPosterBtn" style="margin:0;font-size:14px">${d.poster ? 'Change poster' : 'Add poster from gallery'}</button></div></div>
+    <label class="field"><span>Movie name</span><input id="mTitle" value="${esc(d.title)}" maxlength="120" autocomplete="off"></label>
     <label class="field"><span>Watched on</span><input type="date" id="mDate" value="${iso}"></label>
     <span style="display:block;font-size:13px;color:var(--muted);margin:0 0 2px 2px">Your rating</span>
     <div class="starsIn" id="mStars">${[1,2,3,4,5].map(n => `<button data-n="${n}" class="${n <= d.rating ? 'on' : ''}">\u2605</button>`).join('')}</div>
@@ -699,12 +700,14 @@ function movieSheet(m, isNew) {
     };
     sh.querySelector('#mSave').onclick = async () => {
       const dv = sh.querySelector('#mDate').value;
-      const rec = { title: d.title, year: d.year || '', about: d.about || '', poster: d.poster || '', wiki: d.wiki || '',
+      const newTitle = sh.querySelector('#mTitle').value.trim();
+      if (!newTitle) { sh.querySelector('#mTitle').focus(); toast('Movie name can\u2019t be empty'); return; }
+      if (movies.some(x => x.id !== m.id && normTitle(x.title) === normTitle(newTitle) && (!x.year || !d.year || x.year === d.year))) { toast('\u201c' + newTitle + '\u201d is already in your list'); return; }
+      const rec = { title: newTitle, year: d.year || '', about: d.about || '', poster: d.poster || '', wiki: d.wiki || '',
         rating: d.rating || 0, note: sh.querySelector('#mNote').value.trim(), watchedAt: dv ? Date.parse(dv + 'T12:00:00') : null, updatedAt: Date.now() };
       closeSheet();
       try {
         if (isNew) {
-          if (movies.some(x => normTitle(x.title) === normTitle(rec.title) && (!x.year || !rec.year || x.year === rec.year))) { toast('Already in your watched list'); return; }
           await moviesCol().add({ ...rec, sortKey: Date.now(), addedAt: Date.now() }); toast('Added to watched movies');
           $('movieQ').value = ''; renderMovies();
           setTimeout(() => { const sc = $('movies'); sc.scrollTo({ top: sc.scrollHeight, behavior: 'smooth' }); }, 400);

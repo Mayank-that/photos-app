@@ -307,6 +307,7 @@ try { db.settings({ experimentalAutoDetectLongPolling: true, merge: true }); } c
 const $ = id => document.getElementById(id);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const isNative = typeof window.Native !== 'undefined';
+const isDesktop = isNative && typeof Native.platform === 'function' && Native.platform() === 'desktop';
 const ls = { get(k){ try { return JSON.parse(localStorage.getItem(k)); } catch(e){ return null; } }, set(k,v){ try { localStorage.setItem(k, JSON.stringify(v)); } catch(e){} }, del(k){ try { localStorage.removeItem(k); } catch(e){} } };
 
 /* ---------- native bridge ---------- */
@@ -408,7 +409,36 @@ $('forgot').onclick = async () => {
   try { await auth.sendPasswordResetEmail(email); toast('Reset link sent to ' + email); }
   catch (err) { $('authErr').textContent = niceErr(err); }
 };
-$('googleBtn').onclick = () => openInApp(PAGES + 'auth.html?mode=signin');
+$('googleBtn').onclick = () => isDesktop ? desktopGoogle('signin') : openInApp(PAGES + 'auth.html?mode=signin');
+
+/* Windows app: Google sign-in and Google Photos access happen right here in a popup. */
+const PHOTOS_SCOPE = 'https://www.googleapis.com/auth/photospicker.mediaitems.readonly';
+const GIS_CLIENT = '1022547191697-c0qakqgr36thom057lpu676ppt4fek82.apps.googleusercontent.com';
+function loadGis() {
+  if (window.google && google.accounts && google.accounts.oauth2) return Promise.resolve();
+  return new Promise((res, rej) => { const sc = document.createElement('script'); sc.src = 'https://accounts.google.com/gsi/client'; sc.onload = res; sc.onerror = rej; document.head.appendChild(sc); });
+}
+async function desktopGoogle(mode) {
+  try {
+    if (mode === 'signin') {
+      const p = new firebase.auth.GoogleAuthProvider();
+      p.addScope(PHOTOS_SCOPE); p.setCustomParameters({ prompt: 'select_account' });
+      const r = await auth.signInWithPopup(p);
+      if (r.credential && r.credential.accessToken) ls.set('ue_gtoken', { t: r.credential.accessToken, exp: Date.now() + 55 * 60000 });
+      return;
+    }
+    await loadGis();
+    google.accounts.oauth2.initTokenClient({
+      client_id: GIS_CLIENT, scope: PHOTOS_SCOPE, prompt: '',
+      callback: r => {
+        if (r.error) { toast('Google Photos: ' + (r.error_description || r.error)); return; }
+        ls.set('ue_gtoken', { t: r.access_token, exp: Date.now() + (Number(r.expires_in || 3600) - 120) * 1000 });
+        const after = ls.get('ue_after_auth'); ls.del('ue_after_auth');
+        if (after && user) startPick(after);
+      }
+    }).requestAccessToken();
+  } catch (e) { if (!/popup-closed|cancelled/.test(e.code || '')) toast(niceErr(e)); }
+}
 
 window.__onAuth = async raw => {
   let p; try { p = JSON.parse(raw); } catch (e) { return; }
@@ -880,7 +910,7 @@ function needGoogle(albumId) {
   sheet(`<h3 class="serif">Connect Google Photos</h3><p>We’ll open Google right here in the app. Pick your account and allow access. If Google says the app isn’t verified, tap <b>Advanced</b> → <b>Go to Photos App</b> — it’s your own app.</p>
     <div class="row"><button class="btn ghost" id="gpNo">Not now</button><button class="btn primary" id="gpGo">Continue</button></div>`, s => {
     s.querySelector('#gpNo').onclick = () => { ls.del('ue_after_auth'); closeSheet(); };
-    s.querySelector('#gpGo').onclick = () => { closeSheet(); openInApp(PAGES + 'auth.html?mode=photos'); };
+    s.querySelector('#gpGo').onclick = () => { closeSheet(); if (isDesktop) desktopGoogle('photos'); else openInApp(PAGES + 'auth.html?mode=photos'); };
   });
 }
 let banner = null;
@@ -1116,7 +1146,7 @@ const APK_URL = 'https://raw.githubusercontent.com/Mayank-that/photos-app/main/a
 const LATEST_APK = 9;
 let latest = null, updateShown = false, checking = false;
 async function checkUpdate(manual) {
-  if (!isNative || checking) return;
+  if (!isNative || isDesktop || checking) return;
   const have = +(Native.version ? Native.version() : 0);
   if (LATEST_APK <= have) { if (manual) toast('You have the latest version (' + have + ').'); return; }
   if (updateShown && !manual) return;

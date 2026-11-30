@@ -559,7 +559,7 @@ async function maybeImportMovies(snap) {
       }
       await metaRef.set({ moviesDoc: true, moviesDocAt: Date.now(), moviesDocCount: titles.length }, { merge: true });
       toast(`${titles.length} movies added from your list`);
-      return;
+      snap = await moviesCol().get();
     }
     // remove duplicates (same name and year), keeping the one with more details
     const groups = {};

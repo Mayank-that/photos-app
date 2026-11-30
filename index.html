@@ -206,6 +206,10 @@ input{font:inherit}
     <button class="icon" data-menu aria-label="Menu"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M4 7h16M4 12h16M4 17h10"/></svg></button>
     <h2 class="serif"><small id="movieCount">0 movies</small>Watched movies</h2>
   </div>
+  <form class="msearch" id="movieFind" autocomplete="off" onsubmit="return false">
+    <input id="movieQ" type="search" placeholder="Search your movies" enterkeyhint="search">
+  </form>
+  <div id="movieAddQ"></div>
   <div id="movieGrid" class="movies"></div>
   <div id="moviesEmpty" class="empty-state hidden">
     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="3" y="4" width="18" height="16" rx="3"/><path d="M3 9h18M8 4v5M16 4v5"/></svg>
@@ -521,10 +525,57 @@ let movies = [], unsubMovies = null;
 const moviesCol = () => userRef().collection('movies');
 function startMovies() {
   if (unsubMovies) unsubMovies();
-  unsubMovies = moviesCol().orderBy('watchedAt', 'desc').onSnapshot(s => {
-    movies = s.docs.map(d => ({ id: d.id, ...d.data() }));
+  unsubMovies = moviesCol().onSnapshot(s => {
+    movies = s.docs.map(d => ({ id: d.id, ...d.data() }))
+      .sort((a, b) => sortOf(b) - sortOf(a));
     renderMovies();
+    if (!s.metadata.fromCache) maybeImportMovies(s);
   }, e => toast('Could not load movies: ' + e.message));
+}
+const sortOf = m => m.sortKey || m.watchedAt || m.addedAt || 0;
+const normTitle = t => String(t || '').toLowerCase().replace(/[^a-z0-9]/g, '');
+
+/* One-time import of the "Movies ive watched" Google Doc list into this account, then duplicate cleanup. */
+let IMPORT_OWNER = '4Q0L2aksXsf6wr3XcmrDjNywAh63';
+let importRunning = false;
+async function maybeImportMovies(snap) {
+  if (importRunning || !user || user.uid !== IMPORT_OWNER) return;
+  importRunning = true;
+  try {
+    const metaRef = userRef().collection('meta').doc('imports');
+    const meta = (await metaRef.get()).data() || {};
+    if (!meta.moviesDoc) {
+      const j = await fetch(PAGES + 'data/watched-movies-import.json?t=' + Date.now()).then(r => r.json());
+      const have = new Set(snap.docs.map(d => normTitle(d.data().title)));
+      const base = 1700000000000; // older than anything added by hand, keeps the doc order
+      const titles = (j.titles || []).filter(t => { const k = normTitle(t); if (!k || have.has(k)) return false; have.add(k); return true; });
+      for (let k = 0; k < titles.length; k += 400) {
+        const b = db.batch();
+        titles.slice(k, k + 400).forEach(t => {
+          const idx = j.titles.indexOf(t);
+          b.set(moviesCol().doc('doc_' + String(idx + 1).padStart(3, '0')), { title: t, year: '', about: '', poster: '', wiki: '', rating: 0, note: '', watchedAt: null, sortKey: base - idx, addedAt: Date.now(), source: 'doc' });
+        });
+        await b.commit();
+      }
+      await metaRef.set({ moviesDoc: true, moviesDocAt: Date.now(), moviesDocCount: titles.length }, { merge: true });
+      toast(`${titles.length} movies added from your list`);
+      return;
+    }
+    // remove duplicates (same name and year), keeping the one with more details
+    const groups = {};
+    snap.docs.forEach(d => { const m = d.data(); const k = normTitle(m.title) + '|' + (m.year || ''); (groups[k] = groups[k] || []).push({ id: d.id, ...m }); });
+    const extra = [];
+    Object.values(groups).forEach(g => {
+      if (g.length < 2) return;
+      g.sort((a, b) => ((b.poster ? 2 : 0) + (b.rating ? 1 : 0)) - ((a.poster ? 2 : 0) + (a.rating ? 1 : 0)));
+      g.slice(1).forEach(x => extra.push(x.id));
+    });
+    if (extra.length) {
+      const b = db.batch(); extra.forEach(id => b.delete(moviesCol().doc(id))); await b.commit();
+      toast(`${extra.length} duplicate movie${extra.length > 1 ? 's' : ''} removed`);
+    }
+  } catch (e) { console.log('import', e); }
+  finally { importRunning = false; }
 }
 const GRADS = [['#3B2A6B','#C2477A'],['#123B5A','#2FA39A'],['#5A2A12','#E0913A'],['#1F3B1F','#8BBF4A'],['#3A1238','#E06C5A'],['#152238','#5A7BE0']];
 function gradFor(t) { let h = 0; for (const ch of String(t)) h = (h * 31 + ch.charCodeAt(0)) >>> 0; return GRADS[h % GRADS.length]; }
@@ -535,11 +586,32 @@ function posterHtml(m, cls = '') {
   return `<div class="poster gen ${cls}" style="--g1:${g1};--g2:${g2}"><b>${esc(m.title)}</b>${m.year ? `<span>${esc(m.year)}</span>` : ''}${m.rating ? `<span class="stars" style="position:static;margin-top:6px;align-self:flex-start">${starTxt(m.rating)}</span>` : ''}</div>`;
 }
 function renderMovies() {
-  $('movieCount').textContent = `${movies.length} ${movies.length === 1 ? 'movie' : 'movies'}`;
+  const q = normTitle($('movieQ').value);
+  const raw = $('movieQ').value.trim();
+  const shown = q ? movies.filter(m => normTitle(m.title).includes(q)) : movies;
+  $('movieCount').textContent = q ? `${shown.length} of ${movies.length} movies` : `${movies.length} ${movies.length === 1 ? 'movie' : 'movies'}`;
   $('navMovies').textContent = movies.length || '';
-  $('moviesEmpty').classList.toggle('hidden', movies.length > 0);
-  $('movieGrid').innerHTML = movies.map((m, i) => `<button class="movie" data-i="${i}">${posterHtml(m)}<b>${esc(m.title)}</b><span>${m.watchedAt ? new Date(m.watchedAt).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' }) : ''}</span></button>`).join('');
-  $('movieGrid').querySelectorAll('.movie').forEach(b => b.onclick = () => movieSheet(movies[+b.dataset.i]));
+  $('moviesEmpty').classList.toggle('hidden', movies.length > 0 || !!q);
+  const exact = q && movies.some(m => normTitle(m.title) === q);
+  $('movieAddQ').innerHTML = q && !exact ? `<button class="mrow" id="addFromQ" style="margin:0 0 12px;background:var(--surface);border:1px solid var(--line)"><div class="th" style="display:grid;place-items:center;color:var(--accent);font-size:24px">+</div><div><b>${shown.length ? 'Add' : 'Not in your list \u2014 add'} \u201c${esc(raw)}\u201d</b><span>Save it to your watched movies</span></div></button>` : '';
+  const addBtn = $('addFromQ');
+  if (addBtn) addBtn.onclick = () => movieSheet({ title: raw, year: '', about: '', poster: '', wiki: '' }, true);
+  $('movieGrid').innerHTML = shown.map(m => `<button class="movie" data-id="${m.id}">${posterHtml(m)}<b>${esc(m.title)}</b><span>${m.watchedAt ? new Date(m.watchedAt).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' }) : esc(m.year || '')}</span></button>`).join('');
+  $('movieGrid').querySelectorAll('.movie').forEach(b => {
+    const m = movies.find(x => x.id === b.dataset.id);
+    let timer = null, longDone = false;
+    b.addEventListener('touchstart', () => { longDone = false; timer = setTimeout(() => { longDone = true; if (navigator.vibrate) navigator.vibrate(25); deleteMovie(m); }, 500); }, { passive: true });
+    b.addEventListener('touchmove', () => clearTimeout(timer), { passive: true });
+    b.addEventListener('touchend', () => clearTimeout(timer));
+    b.addEventListener('contextmenu', e => { e.preventDefault(); if (!longDone) { longDone = true; deleteMovie(m); } });
+    b.addEventListener('click', () => { if (longDone) { longDone = false; return; } movieSheet(m); });
+  });
+}
+$('movieQ').addEventListener('input', renderMovies);
+async function deleteMovie(m) {
+  if (!m) return;
+  const ok = await ask({ title: 'Delete this movie?', text: `\u201c${m.title}\u201d will be removed from your watched list.`, ok: 'Delete', danger: true });
+  if (ok) { await moviesCol().doc(m.id).delete(); toast('Movie deleted'); }
 }
 async function wikiSearch(q) {
   const u = 'https://en.wikipedia.org/w/api.php?action=query&format=json&origin=*&generator=search&gsrlimit=8&prop=pageimages|description&piprop=thumbnail&pithumbsize=400&gsrsearch=' + encodeURIComponent(q + ' film');
@@ -582,8 +654,9 @@ $('posterFile').onchange = async () => {
   catch (e) { toast('Poster upload failed'); }
 };
 function movieSheet(m, isNew) {
-  const d = { ...m, rating: m.rating || 0, watchedAt: m.watchedAt || Date.now(), note: m.note || '' };
-  const today = new Date(d.watchedAt); const iso = new Date(today.getTime() - today.getTimezoneOffset() * 60000).toISOString().slice(0, 10);
+  const d = { ...m, rating: m.rating || 0, watchedAt: isNew ? Date.now() : (m.watchedAt || null), note: m.note || '' };
+  let iso = '';
+  if (d.watchedAt) { const t = new Date(d.watchedAt); iso = new Date(t.getTime() - t.getTimezoneOffset() * 60000).toISOString().slice(0, 10); }
   sheet(`<div class="mhead"><div id="mPoster">${posterHtml(d)}</div><div style="min-width:0">
       <h3 class="serif" style="margin:2px 0 4px">${esc(d.title)}</h3><p style="margin:0 0 10px;font-size:13px">${esc(d.about || d.year || '')}</p>
       <button class="link" id="mPosterBtn" style="margin:0;font-size:14px">${d.poster ? 'Change poster' : 'Add poster from gallery'}</button></div></div>
@@ -609,12 +682,13 @@ function movieSheet(m, isNew) {
     sh.querySelector('#mSave').onclick = async () => {
       const dv = sh.querySelector('#mDate').value;
       const rec = { title: d.title, year: d.year || '', about: d.about || '', poster: d.poster || '', wiki: d.wiki || '',
-        rating: d.rating || 0, note: sh.querySelector('#mNote').value.trim(), watchedAt: dv ? Date.parse(dv + 'T12:00:00') : Date.now(), updatedAt: Date.now() };
+        rating: d.rating || 0, note: sh.querySelector('#mNote').value.trim(), watchedAt: dv ? Date.parse(dv + 'T12:00:00') : null, updatedAt: Date.now() };
       closeSheet();
       try {
         if (isNew) {
-          if (movies.some(x => x.title.toLowerCase() === rec.title.toLowerCase() && (x.year || '') === rec.year)) { toast('Already in your watched list'); return; }
-          await moviesCol().add({ ...rec, addedAt: Date.now() }); toast('Added to watched movies');
+          if (movies.some(x => normTitle(x.title) === normTitle(rec.title) && (!x.year || !rec.year || x.year === rec.year))) { toast('Already in your watched list'); return; }
+          await moviesCol().add({ ...rec, sortKey: Date.now(), addedAt: Date.now() }); toast('Added to watched movies');
+          $('movieQ').value = ''; renderMovies();
         } else { await moviesCol().doc(m.id).update(rec); toast('Saved'); }
       } catch (e) { toast('Could not save: ' + e.message); }
     };
